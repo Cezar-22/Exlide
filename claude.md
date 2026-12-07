@@ -110,6 +110,7 @@ Exlide/
     ui/        # control bar, steering input, deck component, PDF export
   server/      # small proxy + keyed providers (Node only), only for hosted providers that use API keys
   scripts/     # replay CLI
+  installer/   # Windows beta installer (npm run installer): IExpress setup .exe, local server, exlide launcher
   fixtures/    # recorded transcripts for replay mode
   tests/       # Vitest
 logs.txt       # your work log, repo root (not written by the app)
@@ -160,7 +161,7 @@ Work through these in order. At the start of each session, read `logs.txt`, stat
 3. Director with a pasted transcript, no audio. Run the LLM provider research step here.
 4. Speech input and mic UI. Run the STT provider research step here, and test the Web Speech API inside Tauri.
 5. Live loop, stability rules, typed steering input, and the proxy for hosted providers.
-6. Tauri `.exe` packaging, and a final README pass.
+6. Tauri `.exe` packaging, and a final README pass. Until then, the beta ships as `installer/` (setup .exe that installs Ollama + model and serves the browser app on localhost:5174): Web Speech inside WebView2 is still unverified, so Edge stays the runtime.
 
 Do not start a step before the previous one is verified, unless asked.
 

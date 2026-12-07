@@ -1,6 +1,6 @@
 {
   "name": "exlide",
-  "version": "0.1.0",
+  "version": "1.0.0-beta",
   "private": true,
   "description": "Live presentation tool: speech in, AI-directed slides out.",
   "type": "module",
@@ -16,7 +16,8 @@
     "server": "node --env-file-if-exists=.env server/proxy.ts",
     "build": "vite build",
     "build:single": "vite build --mode single",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "installer": "powershell -NoProfile -ExecutionPolicy Bypass -File installer/build.ps1"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

@@ -16,3 +16,6 @@ Exlide/src-tauri/gen/
 Thumbs.db
 .DS_Store
 dist-single/
+
+# installer output (npm run installer)
+Exlide/release/
