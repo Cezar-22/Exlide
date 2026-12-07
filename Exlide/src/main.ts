@@ -10,12 +10,15 @@ import { validateOperations } from './core/schema.ts';
 import { strings, type Strings } from './i18n.ts';
 import { applySettings, browserStore, defaultSettings, loadSettings, saveSettings } from './settings.ts';
 import { CaptionBar } from './ui/caption.ts';
+import { Controls } from './ui/controls.ts';
 import { createConsoleDebugLogger } from './ui/debug-console.ts';
 import { DeckView } from './ui/deck-view.ts';
 import { DEMO_OPERATIONS } from './ui/demo.ts';
+import { EndDialog } from './ui/end-dialog.ts';
 import { mountLanding } from './ui/landing.ts';
 import { startMicLevel, type MicLevel } from './ui/mic-level.ts';
 import { mountPastePanel } from './ui/paste-panel.ts';
+import { printDeck } from './ui/print-deck.ts';
 import { Session, type SessionStatus } from './ui/session.ts';
 import './ui/styles.css';
 
@@ -33,24 +36,15 @@ function requireElement<T extends Element>(selector: string, type: new () => T):
 const root = requireElement('#app', HTMLDivElement);
 root.innerHTML = `
   <main class="stage" aria-live="polite"></main>
-  <footer class="controls">
-    <button class="mic" type="button" aria-pressed="false" disabled>Mic</button>
-    <form class="steer-form"><input class="steer" type="text" placeholder="Steer: e.g. skip the history" disabled /></form>
-    <span class="status" role="status"></span>
-  </footer>
+  <footer class="controls"></footer>
 `;
 const stage = requireElement('.stage', HTMLElement);
-const steerForm = requireElement('.steer-form', HTMLFormElement);
-const steerInput = requireElement('.steer', HTMLInputElement);
-const status = requireElement('.status', HTMLSpanElement);
-const setStatus = (text: string) => {
-  status.textContent = text;
-};
+const controls = new Controls(requireElement('.controls', HTMLElement), strings(langOf(settings.sttLang)));
+const setStatus = (text: string) => controls.setStatus(text);
 
 /** Puts the presentation controls into the lesson language. */
 function applyPresentationText(t: Strings): void {
-  requireElement('.mic', HTMLButtonElement).textContent = t.mic;
-  steerInput.placeholder = t.steerPlaceholder;
+  controls.applyText(t);
   document.documentElement.lang = t.htmlLang;
 }
 
@@ -89,15 +83,17 @@ function startSession(config: AppConfig, view: DeckView, t: Strings): Session | 
       language: langOf(config.sttLang),
       onStatus: (s) => setStatus(statusText(t, s)),
     });
+    const { steerForm, steerInput } = controls;
     steerInput.disabled = false;
     steerForm.addEventListener('submit', (event) => {
       event.preventDefault();
       const note = steerInput.value.trim();
-      if (note === '') return;
+      if (note === '' || steerInput.disabled) return;
       session.steer(note);
       steerInput.value = '';
       setStatus(t.steering(note));
     });
+    mountNavigation(session);
     return session;
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error));
@@ -105,9 +101,53 @@ function startSession(config: AppConfig, view: DeckView, t: Strings): Session | 
   }
 }
 
-/** Live mode: the mic button toggles speech recognition and the director. Returns the toggle. */
-function mountMic(config: AppConfig, session: Session, caption: CaptionBar, t: Strings): () => Promise<void> {
-  const mic = requireElement('.mic', HTMLButtonElement);
+// Previous / next: the buttons, plus arrow keys and PageUp / PageDown (what presentation clickers send).
+const NAV_KEYS: Readonly<Record<string, number>> = { ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1 };
+
+function mountNavigation(session: Session): void {
+  session.director.onDeckChange((deck) => controls.showDeck(deck));
+  controls.showDeck(session.director.deck);
+  controls.prev.addEventListener('click', () => session.navigate(-1));
+  controls.next.addEventListener('click', () => session.navigate(1));
+  document.addEventListener('keydown', (event) => {
+    const delta = NAV_KEYS[event.key];
+    if (delta === undefined || root.hidden || event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    session.navigate(delta);
+  });
+}
+
+interface MicControl {
+  /** Mic on / off (pause and resume). */
+  toggle(): Promise<void>;
+  /** Mic off for good (Stop). */
+  end(): void;
+}
+
+/** Stop: freezes the slides as they are, turns the mic off and offers a PDF. Stop then becomes "Save as PDF". */
+function mountEnd(session: Session, t: Strings, mic: MicControl | null, caption: CaptionBar): void {
+  const dialog = new EndDialog(root);
+  let ended = false;
+  controls.end.disabled = false;
+  controls.end.addEventListener('click', () => {
+    if (!ended) {
+      ended = true;
+      mic?.end();
+      session.end();
+      caption.clear();
+      controls.setEnded();
+      setStatus(t.ended);
+    }
+    dialog.open(t, session.director.deck.slides.length, () => printDeck(session.director.deck));
+  });
+}
+
+/** Live mode: the mic button pauses and resumes speech recognition and the director. */
+function mountMic(config: AppConfig, session: Session, caption: CaptionBar, t: Strings): MicControl {
+  const { mic } = controls;
   let check = newMicCheck(Date.now());
   let checkTimer: ReturnType<typeof setInterval> | null = null;
   const stt = createSttProvider(config, (event) => {
@@ -116,6 +156,7 @@ function mountMic(config: AppConfig, session: Session, caption: CaptionBar, t: S
   });
   let level: MicLevel | null = null;
   let on = false;
+  let ended = false;
 
   const setLevel = (value: number) => {
     mic.style.setProperty('--level', value.toFixed(3));
@@ -123,8 +164,7 @@ function mountMic(config: AppConfig, session: Session, caption: CaptionBar, t: S
   };
   const setOn = (value: boolean) => {
     on = value;
-    mic.setAttribute('aria-pressed', String(value));
-    mic.textContent = value ? t.stop : t.mic;
+    controls.setMicOn(value);
     if (checkTimer !== null) clearInterval(checkTimer);
     checkTimer = null;
     if (value) {
@@ -136,6 +176,7 @@ function mountMic(config: AppConfig, session: Session, caption: CaptionBar, t: S
     } else {
       level?.stop();
       level = null;
+      mic.style.setProperty('--level', '0');
       session.stop();
     }
   };
@@ -147,7 +188,7 @@ function mountMic(config: AppConfig, session: Session, caption: CaptionBar, t: S
   });
   stt.onStateChange((state, detail) => {
     debug.log('stt.state', { state, detail });
-    if (state === 'error') {
+    if (state === 'error' && !ended) {
       caption.hint(isSttErrorCode(detail) ? t.sttErrors[detail] : t.sttErrors['start-failed']);
       stt.stop();
       setOn(false);
@@ -156,6 +197,7 @@ function mountMic(config: AppConfig, session: Session, caption: CaptionBar, t: S
   });
 
   const toggle = async (): Promise<void> => {
+    if (ended) return;
     if (on) {
       stt.stop();
       setOn(false);
@@ -163,25 +205,37 @@ function mountMic(config: AppConfig, session: Session, caption: CaptionBar, t: S
       setStatus(t.micOff);
       return;
     }
+    let started: MicLevel;
     try {
-      level = await startMicLevel(setLevel); // also triggers the permission prompt
-      setStatus(t.listeningOn(level.deviceLabel));
+      started = await startMicLevel(setLevel); // also triggers the permission prompt
     } catch (error) {
       caption.hint(t.micUnavailable(error instanceof Error ? error.message : String(error)));
       return;
     }
+    if (ended) {
+      started.stop(); // Stop was pressed while the permission prompt was open
+      return;
+    }
+    level = started;
+    setStatus(t.listeningOn(started.deviceLabel));
     setOn(true);
     session.start();
     await stt.start();
   };
 
+  const end = (): void => {
+    ended = true;
+    if (on) stt.stop();
+    setOn(false);
+  };
+
   if (!stt.isSupported()) {
     caption.hint(t.sttErrors.unsupported);
-    return () => Promise.resolve();
+    return { toggle: () => Promise.resolve(), end };
   }
   mic.disabled = false;
   mic.addEventListener('click', () => void toggle());
-  return toggle;
+  return { toggle, end };
 }
 
 const params = new URLSearchParams(location.search);
@@ -191,9 +245,12 @@ if (params.has('demo')) {
   void playDemo(view, Number(params.get('demo')) || 2000);
 } else if (params.has('paste')) {
   const pasteConfig = applySettings(baseConfig, settings);
-  const { view } = await createView(envStrings);
+  const { view, caption } = await createView(envStrings);
   const session = startSession(pasteConfig, view, envStrings);
-  if (session) mountPastePanel(stage, session, Number(params.get('paste')) || 1);
+  if (session) {
+    mountPastePanel(stage, session, Number(params.get('paste')) || 1);
+    mountEnd(session, envStrings, null, caption);
+  }
 } else {
   // Normal use: landing page first; Start opens the presentation and turns the mic on.
   root.hidden = true;
@@ -215,8 +272,9 @@ if (params.has('demo')) {
       const session = startSession(config, view, t);
       landing.hide();
       if (!session) return;
-      const startMic = mountMic(config, session, caption, t);
-      await startMic(); // same click as Start, so the mic permission prompt appears right away
+      const mic = mountMic(config, session, caption, t);
+      mountEnd(session, t, mic, caption);
+      await mic.toggle(); // same click as Start, so the mic permission prompt appears right away
     },
   });
 }

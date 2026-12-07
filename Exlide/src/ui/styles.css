@@ -3,8 +3,11 @@
   --fg: #e8eaf0;
   --muted: #8a90a2;
   --accent: oklch(0.62 0.17 152); /* brand green, from the landing design */
+  --accent-bright: oklch(0.7 0.17 152);
+  --accent-soft: oklch(0.62 0.17 152 / 0.16);
   --danger: #ff5a5f;
   --panel: #181b22;
+  --line: #2a2f3a;
   color-scheme: dark;
   font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -39,41 +42,118 @@ body {
 
 .controls {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
-  padding: 12px 16px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
   background: var(--panel);
 }
 
-.mic {
+/* logo: the mark cropped out of the full logo, on a light tile so its dark half shows */
+.brand {
+  display: flex;
   flex: none;
-  min-width: 96px;
-  padding: 10px 16px;
+  gap: 8px;
+  align-items: center;
+  padding-right: 4px;
+}
+
+.brand-mark {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #f4f6f5 no-repeat 50% 29% / 199%;
+}
+
+.brand-name {
+  font-family: 'Sora', 'Manrope', system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.brand-name b {
+  color: var(--accent);
+}
+
+.control-group {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, box-shadow 80ms linear;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+}
+
+.icon-btn:focus-visible,
+.steer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.icon-btn:disabled,
+.steer:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* listening: solid green with a pause icon */
+.icon-btn.mic[aria-pressed='true'] {
   background: var(--accent);
   color: #fff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
 }
 
-.mic[aria-pressed='true'] {
-  background: var(--danger);
+.icon-btn.mic[aria-pressed='true']:hover {
+  background: var(--accent-bright);
+  color: #fff;
 }
 
-.mic:disabled,
-.steer:disabled {
-  opacity: 0.5;
-  cursor: default;
+.icon-btn.end:hover:not(:disabled):not(.ended) {
+  background: rgb(255 90 95 / 0.14);
+  color: var(--danger);
+}
+
+/* after Stop the button saves the PDF, so it gets the green call-to-action look */
+.icon-btn.end.ended {
+  color: var(--accent-bright);
+}
+
+.counter {
+  min-width: 3.2em;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .steer {
   flex: 1;
   min-width: 0;
-  padding: 10px 14px;
-  border: 1px solid #2a2f3a;
-  border-radius: 8px;
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
   background: var(--bg);
   color: var(--fg);
   font: inherit;
@@ -90,6 +170,10 @@ body {
 .stage .empty {
   position: absolute;
   inset: 0;
+}
+
+.stage .reveal .progress {
+  color: var(--accent);
 }
 
 .reveal .slides section h2 {
@@ -139,7 +223,7 @@ body {
 
 .status {
   flex: none;
-  max-width: 30%;
+  max-width: 24%;
   overflow: hidden;
   color: var(--muted);
   font-size: 0.85rem;
@@ -184,10 +268,9 @@ body {
 }
 
 /* input level ring on the mic button while listening */
-.mic {
+.icon-btn.mic {
   --level: 0;
-  box-shadow: 0 0 0 calc(var(--level) * 10px) rgb(255 90 95 / 0.35);
-  transition: box-shadow 80ms linear;
+  box-shadow: 0 0 0 calc(var(--level) * 8px) oklch(0.62 0.17 152 / 0.4);
 }
 
 /* live caption above the controls */
@@ -224,6 +307,97 @@ body {
 
 #app[hidden] {
   display: none;
+}
+
+/* narrow windows: drop the wordmark and the status line, keep every control */
+@media (max-width: 720px) {
+  .brand-name,
+  .status {
+    display: none;
+  }
+}
+
+/* end-of-presentation dialog */
+.end-dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--fg);
+  text-align: center;
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.6);
+}
+
+.end-dialog::backdrop {
+  background: rgb(8 10 14 / 0.6);
+  backdrop-filter: blur(3px);
+}
+
+.end-dialog .end-logo {
+  width: 96px;
+  height: 96px;
+  margin: -8px auto 4px;
+  border-radius: 20px;
+  background: #f4f6f5;
+}
+
+.end-dialog h2 {
+  margin: 0 0 8px;
+  font-family: 'Sora', 'Manrope', system-ui, sans-serif;
+  font-size: 1.25rem;
+}
+
+.end-dialog p {
+  margin: 0 0 8px;
+  line-height: 1.45;
+}
+
+.end-dialog .hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.end-dialog .hint[hidden],
+.end-dialog button[hidden] {
+  display: none;
+}
+
+.end-dialog .actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.end-dialog button {
+  padding: 9px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.end-dialog button:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+
+.end-dialog button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fff;
+}
+
+.end-dialog button.primary:hover {
+  background: var(--accent-bright);
+}
+
+.end-dialog button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* "Save as PDF": one 16:9 page per slide; only exists while printing (print-deck.ts) */

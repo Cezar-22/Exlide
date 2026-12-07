@@ -30,8 +30,13 @@ export interface Strings {
   cancel: string;
   save: string;
   // presentation
+  /** Mic button while the mic is off / listening (tooltips; the buttons are icons). */
   mic: string;
-  stop: string;
+  pause: string;
+  endPresentation: string;
+  previous: string;
+  next: string;
+  slideCounter: (index: number, total: number) => string;
   steerPlaceholder: string;
   emptyDeck: string;
   listeningOn: (device: string) => string;
@@ -44,6 +49,21 @@ export interface Strings {
   micUnavailable: (reason: string) => string;
   micHints: Record<MicHint, string>;
   sttErrors: Record<SttErrorCode, string>;
+  // end of the presentation
+  ended: string;
+  endTitle: string;
+  endBody: (slides: number) => string;
+  endEmpty: string;
+  pdfHint: string;
+  savePdf: string;
+  notNow: string;
+  close: string;
+}
+
+/** Romanian puts "de" between a number and its noun from 20 on (20 de slide-uri, but 101 slide-uri). */
+function roCount(n: number, noun: string): string {
+  const rest = n % 100;
+  return n >= 20 && (rest === 0 || rest >= 20) ? `${n} de ${noun}` : `${n} ${noun}`;
 }
 
 const en: Strings = {
@@ -59,7 +79,8 @@ const en: Strings = {
       <li>Press <strong>Start</strong> and allow the microphone.</li>
       <li>Teach normally. Your words appear at the bottom; slides follow within a few seconds.</li>
       <li>Type a short note in the box at the bottom to steer, e.g. <em>"add a slide with an exercise"</em> or <em>"skip the history"</em>.</li>
-      <li>Press <strong>Stop</strong> to pause listening.</li>
+      <li>Use the arrows (or a presentation clicker) to go back and forth, and the pause button to pause the mic.</li>
+      <li>Press the stop button to end the lesson. The slides stay on screen and you can save them as a PDF.</li>
     </ol>
     <p class="hint">Needs Chrome or Edge and an internet connection for speech recognition (the browser sends the audio to Google or Microsoft). Slides are made by an AI model running on this computer (Ollama), so lesson content stays local.</p>
     <div class="actions"><button type="button" class="primary" data-close>Got it</button></div>`,
@@ -76,13 +97,17 @@ const en: Strings = {
   modelHint: 'Leave empty for the default. It must be downloaded with "ollama pull".',
   cancel: 'Cancel',
   save: 'Save',
-  mic: 'Mic',
-  stop: 'Stop',
+  mic: 'Turn the mic on',
+  pause: 'Pause the mic',
+  endPresentation: 'End the presentation',
+  previous: 'Previous slide',
+  next: 'Next slide',
+  slideCounter: (i, n) => `Slide ${i} of ${n}`,
   steerPlaceholder: 'Steer: e.g. skip the history',
   emptyDeck: 'Start talking. Slides will appear here.',
   listeningOn: (device) => `Listening on: ${device}`,
-  micOff: 'Mic off',
-  micOffRetry: 'Mic off. Press Mic to try again.',
+  micOff: 'Mic paused',
+  micOffRetry: 'Mic off. Press the mic button to try again.',
   steering: (note) => `Steering: "${note}"`,
   noSlidesLocal: 'No slides yet: the AI model (Ollama) is not running. See README, "Providers".',
   noSlidesRemote: (p) => `No slides yet: ${p} is not reachable. Retrying.`,
@@ -91,7 +116,7 @@ const en: Strings = {
   micHints: {
     network: 'The speech service cannot be reached. Speech recognition in Chrome/Edge needs an internet connection.',
     'no-mic-access':
-      'The speech engine did not get the microphone. Close other apps using the mic (Teams, Discord, Zoom), check that the right mic is the Windows default input, then press Mic again.',
+      'The speech engine did not get the microphone. Close other apps using the mic (Teams, Discord, Zoom), check that the right mic is the Windows default input, then press the mic button again.',
     'sound-no-words':
       'The mic picks up sound but no words come back. Speak a full sentence close to the mic, check the language in Settings, or try another mic.',
   },
@@ -102,8 +127,17 @@ const en: Strings = {
     'audio-capture': 'No microphone found. Check that one is connected and set as the default input.',
     'language-not-supported': 'This language is not supported for speech recognition.',
     network: 'Speech service unreachable. Check the internet connection.',
-    'start-failed': 'Speech recognition did not start. Press Mic again.',
+    'start-failed': 'Speech recognition did not start. Press the mic button again.',
   },
+  ended: 'Presentation ended',
+  endTitle: 'Presentation ended',
+  endBody: (n) =>
+    n === 1 ? 'The slide stays on screen. Save it as a PDF?' : `All ${n} slides stay on screen. Save them as a PDF?`,
+  endEmpty: 'No slides were made, so there is nothing to save.',
+  pdfHint: 'In the print window, pick "Save as PDF" as the printer.',
+  savePdf: 'Save as PDF',
+  notNow: 'Not now',
+  close: 'Close',
 };
 
 const ro: Strings = {
@@ -119,7 +153,8 @@ const ro: Strings = {
       <li>Apasă <strong>Începe</strong> și permite accesul la microfon.</li>
       <li>Predă normal. Cuvintele tale apar jos, iar slide-urile urmează în câteva secunde.</li>
       <li>Scrie o notă scurtă în căsuța de jos ca să ghidezi prezentarea, de exemplu <em>„adaugă un slide cu un exercițiu”</em> sau <em>„sari peste istorie”</em>.</li>
-      <li>Apasă <strong>Stop</strong> ca să oprești ascultarea.</li>
+      <li>Folosește săgețile (sau o telecomandă de prezentare) ca să mergi înainte și înapoi, iar butonul de pauză ca să oprești microfonul pentru moment.</li>
+      <li>Apasă butonul de stop ca să închei lecția. Slide-urile rămân pe ecran și le poți salva ca PDF.</li>
     </ol>
     <p class="hint">Funcționează în Chrome sau Edge și are nevoie de internet pentru recunoașterea vocii (browserul trimite sunetul la Google sau Microsoft). Slide-urile sunt create de un model AI care rulează pe acest calculator (Ollama), deci conținutul lecției rămâne local.</p>
     <div class="actions"><button type="button" class="primary" data-close>Am înțeles</button></div>`,
@@ -136,13 +171,17 @@ const ro: Strings = {
   modelHint: 'Lasă gol pentru modelul implicit. Trebuie descărcat cu „ollama pull”.',
   cancel: 'Anulează',
   save: 'Salvează',
-  mic: 'Mic',
-  stop: 'Stop',
+  mic: 'Pornește microfonul',
+  pause: 'Pune microfonul pe pauză',
+  endPresentation: 'Încheie prezentarea',
+  previous: 'Slide-ul anterior',
+  next: 'Slide-ul următor',
+  slideCounter: (i, n) => `Slide-ul ${i} din ${n}`,
   steerPlaceholder: 'Ghidează: de ex. sari peste istorie',
   emptyDeck: 'Începe să vorbești. Slide-urile vor apărea aici.',
   listeningOn: (device) => `Ascult pe: ${device}`,
-  micOff: 'Microfon oprit',
-  micOffRetry: 'Microfon oprit. Apasă Mic ca să încerci din nou.',
+  micOff: 'Microfon pe pauză',
+  micOffRetry: 'Microfon oprit. Apasă butonul de microfon ca să încerci din nou.',
   steering: (note) => `Notă: „${note}”`,
   noSlidesLocal: 'Încă nu apar slide-uri: modelul AI (Ollama) nu rulează. Vezi README, „Providers”.',
   noSlidesRemote: (p) => `Încă nu apar slide-uri: ${p} nu răspunde. Reîncerc.`,
@@ -151,7 +190,7 @@ const ro: Strings = {
   micHints: {
     network: 'Serviciul de recunoaștere a vocii nu poate fi accesat. Chrome și Edge au nevoie de internet pentru asta.',
     'no-mic-access':
-      'Recunoașterea vocii nu a primit microfonul. Închide alte aplicații care folosesc microfonul (Teams, Discord, Zoom), verifică în Windows că microfonul corect este cel implicit, apoi apasă din nou Mic.',
+      'Recunoașterea vocii nu a primit microfonul. Închide alte aplicații care folosesc microfonul (Teams, Discord, Zoom), verifică în Windows că microfonul corect este cel implicit, apoi apasă din nou butonul de microfon.',
     'sound-no-words':
       'Microfonul aude sunet, dar nu se recunosc cuvinte. Spune o propoziție întreagă aproape de microfon, verifică limba din Setări sau încearcă alt microfon.',
   },
@@ -162,8 +201,19 @@ const ro: Strings = {
     'audio-capture': 'Nu am găsit niciun microfon. Verifică dacă este conectat și setat ca intrare implicită.',
     'language-not-supported': 'Limba aleasă nu este suportată pentru recunoașterea vocii.',
     network: 'Serviciul de recunoaștere a vocii nu răspunde. Verifică conexiunea la internet.',
-    'start-failed': 'Recunoașterea vocii nu a pornit. Apasă din nou Mic.',
+    'start-failed': 'Recunoașterea vocii nu a pornit. Apasă din nou butonul de microfon.',
   },
+  ended: 'Prezentare încheiată',
+  endTitle: 'Prezentare încheiată',
+  endBody: (n) =>
+    n === 1
+      ? 'Slide-ul rămâne pe ecran. Vrei să-l salvezi ca PDF?'
+      : `Toate cele ${roCount(n, 'slide-uri')} rămân pe ecran. Vrei să le salvezi ca PDF?`,
+  endEmpty: 'Nu s-a creat niciun slide, deci nu e nimic de salvat.',
+  pdfHint: 'În fereastra de imprimare, alege „Salvare ca PDF” la imprimantă.',
+  savePdf: 'Salvează ca PDF',
+  notNow: 'Nu acum',
+  close: 'Închide',
 };
 
 export const STRINGS: Record<Lang, Strings> = { en, ro };
