@@ -14,7 +14,7 @@ Project/                 repo root
   Exlide/                the app (run every npm command in here)
     src/core/            platform-independent logic: deck, operations, director, transcript (no DOM / Tauri)
     src/adapters/        speech-to-text (stt/) and LLM (llm/) providers
-    src/ui/              mic button, steering input, deck component, styles
+    src/ui/              control bar, steering input, deck component, PDF export, styles
     server/              small proxy for hosted providers that need API keys
     fixtures/            recorded transcripts for replay mode
     scripts/             Node scripts (replay)
@@ -52,7 +52,7 @@ Step 3 (director, no audio yet):
 Not yet verified against a real model: Ollama is not installed on the dev machine and there is no Groq key yet. Everything is tested with a mock LLM.
 
 Step 4 (speech input, browser):
-- Mic button: open the app with no URL parameters and press **Mic**. `Exlide/src/adapters/stt/webspeech.ts` uses the Web Speech API in continuous mode with interim results, restarts it after pauses, backs off on network errors, and shows clear messages for a denied permission or a missing mic.
+- Mic button: open the app with no URL parameters and press **Start** (the mic turns on with it). `Exlide/src/adapters/stt/webspeech.ts` uses the Web Speech API in continuous mode with interim results, restarts it after pauses, backs off on network errors, and shows clear messages for a denied permission or a missing mic.
 - An input-level ring on the button (`Exlide/src/ui/mic-level.ts`) and "Listening on: <device>" in the status line confirm which mic is live. Recognized words appear there as a live caption.
 - Teaching subjects: the director prompt (`Exlide/src/core/prompts.ts`) knows how to write math, physics and CS formulas (a² + b² = c², F = m·a, O(log n)) and fixes common recognition slips ("pie r squared" → π·r²). There are three lesson fixtures: `math-pythagoras`, `physics-newton`, `cs-binary-search`.
 - A live caption bar shows the words as they're recognized. A built-in mic check (`Exlide/src/core/mic-check.ts`) explains in plain words when the mic has sound but no words come back, when the speech engine never got the mic, or when there's no internet.
@@ -70,6 +70,13 @@ Languages (English and Romanian):
 - Interface text: `Exlide/src/i18n.ts` (TypeScript rejects a language with missing text). Languages: `Exlide/src/core/language.ts`. Romanian slide rules (diacritics, short phrases, Romanian speech slips like "a la pătrat" → a²): `LANGUAGE_RULES` in `Exlide/src/core/prompts.ts`.
 - Romanian lesson fixtures: `ro-matematica-pitagora.txt`, `ro-fizica-newton.txt`. A `# lang: ro-RO` line in a fixture makes replay run it as a Romanian lesson.
 - Measured with `llama3.1:8b` (2026-10-14): 87-88% of the model's operations valid in Romanian, 84-88% in English, about 1 s per update. Romanian slides are correct and readable but not perfect: some bullets land on the wrong slide or stay long. A larger multilingual model might do better, not tested yet.
+
+Presentation controls (bottom bar, left to right):
+- **Logo** (the Exlide mark on a light tile, plus the wordmark).
+- **Mic / pause.** While listening the button is green with a pause icon and a level ring. Press it to pause: speech recognition and the director stop, and the slides stay. Press again (mic icon) to resume.
+- **Stop** ends the lesson. The mic turns off for good, the slides freeze as they are (a model reply still in flight is thrown away), and a dialog asks whether to save the slides as a PDF. Afterwards the Stop button turns into a **Save as PDF** button, so the PDF can be made later too.
+- **Steering input**, then **previous / slide counter / next**. The arrow keys and PageUp / PageDown (what presentation clickers send) also navigate, unless you're typing in the steering box. Going back counts as a change on screen, so the director leaves the slide alone for the 8 s dwell. New content still jumps to the slide it belongs to.
+- **PDF:** "Save as PDF" lays the deck out as one 16:9 page per slide (white page, green accents, logo and page number in the footer) and opens the browser's print window. Choose "Save as PDF" as the printer. The suggested file name is `Exlide - <first slide title> - <date>`. No PDF library is used.
 
 Still missing: speech input inside Tauri (step 4), live loop and proxy (step 5), Tauri packaging (step 6).
 
@@ -136,6 +143,8 @@ Fixture format (`Exlide/src/core/fixture.ts`): `[mm:ss] spoken text`, `[mm:ss] >
 - Landing page: `Exlide/src/ui/landing.ts` (markup, Info text, Settings form) and `Exlide/src/ui/landing.css` (design tokens at the top). Settings fields and their validation: `Exlide/src/settings.ts`.
 - UI look: `Exlide/src/ui/styles.css`. reveal.js theme: the `reveal.js/theme/*.css` import in `Exlide/src/ui/deck-view.ts`.
 - How decks render and animate: `Exlide/src/ui/deck-view.ts`. Demo script: `Exlide/src/ui/demo.ts`.
+- Presentation buttons (logo, mic/pause, stop, previous/next, counter): `Exlide/src/ui/controls.ts`, wired in `Exlide/src/main.ts` (`mountMic`, `mountEnd`, `mountNavigation`, keyboard keys in `NAV_KEYS`). Navigation logic: `navigate` in `Exlide/src/core/reducer.ts`. End-of-lesson dialog: `Exlide/src/ui/end-dialog.ts`.
+- PDF export: page layout in the `@media print` block of `Exlide/src/ui/styles.css`, page building in `Exlide/src/ui/print-deck.ts`, file name in `Exlide/src/core/export.ts`.
 - Single-file build: the `inlineIntoHtml` plugin in `Exlide/vite.config.ts`.
 - Director behavior: `Exlide/src/core/director.ts`, the prompt in `Exlide/src/core/prompts.ts`, stability thresholds in `DEFAULT_STABILITY` (`Exlide/src/core/stability.ts`), transcript window and token budget in `DEFAULT_DIRECTOR_OPTIONS` (`director.ts`). Check every change with `npm run replay`.
 - Add an LLM provider: implement `LlmProvider` in `Exlide/src/adapters/llm/` (no key needed) or `Exlide/server/llm/` (needs a key), then add it to `Exlide/src/adapters/llm/index.ts` and `makeProvider` in `Exlide/scripts/replay.ts`.
@@ -161,7 +170,7 @@ Setting up Ollama: `winget install Ollama.Ollama` (or https://ollama.com), then 
 
 ### Mic troubleshooting
 
-Press **Mic**, then say a full sentence. The words should appear in the dark caption bar at the bottom of the slide area within about a second. If they don't:
+Press Start (the mic turns on by itself), then say a full sentence. The words should appear in the dark caption bar at the bottom of the slide area within about a second. If they don't:
 
 1. **Use Chrome or Edge.** `exlide` opens Edge. Other browsers (Opera, Firefox) don't have working speech recognition.
 2. **Allow the microphone** when the browser asks. If you clicked Block: click the icon at the left of the address bar, then Microphone → Allow, and reload.
@@ -175,4 +184,4 @@ Press **Mic**, then say a full sentence. The words should appear in the dark cap
 
 **Web Speech API** (`STT_PROVIDER=webspeech`, language `STT_LANG`, default `en-US`; `ro-RO`, `en-GB` etc. work). Free, no key, streaming with interim results, Chrome and Edge only. **Privacy:** Chrome sends the audio to Google's servers and Edge to Microsoft's, so it needs internet. I could not confirm whether either uses that audio for training. An on-device mode (`processLocally`) exists but is still experimental (Edge Canary/Dev). Local Whisper and Deepgram stay as later options.
 
-**Microphones:** the Web Speech API always uses the **OS default input** and cannot pick a device. To use a headset, set it as the default recording device in Windows (Settings → System → Sound → Input) before pressing Mic. Bluetooth headsets (e.g. Sennheiser Momentum/HD 450BT) switch to hands-free mode while the mic is in use: audio gets mono and lower quality, and recognition is usually a bit worse than with a wired or laptop mic.
+**Microphones:** the Web Speech API always uses the **OS default input** and cannot pick a device. To use a headset, set it as the default recording device in Windows (Settings → System → Sound → Input) before pressing Start. Bluetooth headsets (e.g. Sennheiser Momentum/HD 450BT) switch to hands-free mode while the mic is in use: audio gets mono and lower quality, and recognition is usually a bit worse than with a wired or laptop mic.

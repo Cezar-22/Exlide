@@ -2,7 +2,7 @@
 
 Exlide is a live presentation tool. It listens to a speaker through the microphone, transcribes the speech in real time, and uses an AI model to build and update a slide deck on screen while the speaker talks. The speaker never prepares slides in advance. They can also type short steering notes (e.g. "skip the history, go to examples"), which the AI treats as high-priority instructions.
 
-The UI is minimal: a microphone button, a steering text input, and the slide view. Keep it that way. Before the presentation there is a landing page (the user's own design: logo, Start / Info / Settings, in `src/ui/landing.ts`); Start opens the presentation and turns the mic on. Do not restyle the landing page: the user owns its design.
+The UI is minimal: a compact control bar (logo, mic pause/resume, stop, steering input, previous/next with a slide counter) and the slide view. Keep it that way. Stop freezes the deck and offers a PDF (browser print, no library). Before the presentation there is a landing page (the user's own design: logo, Start / Info / Settings, in `src/ui/landing.ts`); Start opens the presentation and turns the mic on. Do not restyle the landing page: the user owns its design.
 
 Exlide must run as a standalone browser app and as a Windows `.exe` (Tauri) from one codebase.
 
@@ -107,7 +107,7 @@ Exlide/
   src/
     core/      # transcript, director, prompts, operations, schema, deck reducer, stability, replay (pure TS)
     adapters/  # stt/ and llm/ providers, browser + Tauri implementations
-    ui/        # mic button, steering input, deck component
+    ui/        # control bar, steering input, deck component, PDF export
   server/      # small proxy + keyed providers (Node only), only for hosted providers that use API keys
   scripts/     # replay CLI
   fixtures/    # recorded transcripts for replay mode
