@@ -36,10 +36,10 @@ function requireElement<T extends Element>(selector: string, type: new () => T):
 const root = requireElement('#app', HTMLDivElement);
 root.innerHTML = `
   <main class="stage" aria-live="polite"></main>
-  <footer class="controls"></footer>
+  <footer class="control-bar"></footer>
 `;
 const stage = requireElement('.stage', HTMLElement);
-const controls = new Controls(requireElement('.controls', HTMLElement), strings(langOf(settings.sttLang)));
+const controls = new Controls(requireElement('.control-bar', HTMLElement), strings(langOf(settings.sttLang)));
 const setStatus = (text: string) => controls.setStatus(text);
 
 /** Puts the presentation controls into the lesson language. */
