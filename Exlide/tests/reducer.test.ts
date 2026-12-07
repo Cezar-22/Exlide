@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { currentSlide, emptyDeck, type DeckState } from '../src/core/deck.ts';
-import { applyOperation, applyOperations } from '../src/core/reducer.ts';
+import { applyOperation, applyOperations, navigate } from '../src/core/reducer.ts';
 
 function deckWith(titles: string[]): DeckState {
   return applyOperations(
@@ -89,5 +89,25 @@ describe('applyOperation', () => {
       { op: 'remove_slide', slide: 's1' },
     ], 5);
     expect(JSON.stringify(d)).toBe(snapshot);
+  });
+});
+
+describe('navigate', () => {
+  it('moves the current slide by delta and restarts the dwell clock', () => {
+    const d = deckWith(['A', 'B', 'C']); // shows C
+    const back = navigate(d, -1, 500);
+    expect(currentSlide(back)?.title).toBe('B');
+    expect(back.changedAt).toBe(500);
+    expect(back.version).toBe(d.version + 1);
+    expect(back.slides).toBe(d.slides);
+    expect(currentSlide(navigate(back, 1, 600))?.title).toBe('C');
+  });
+
+  it('clamps at both ends and returns the same deck when nothing moves', () => {
+    const d = deckWith(['A', 'B']);
+    expect(navigate(d, 1, 9)).toBe(d);
+    expect(currentSlide(navigate(d, -5, 9))?.title).toBe('A');
+    const empty = emptyDeck(0);
+    expect(navigate(empty, 1, 9)).toBe(empty);
   });
 });

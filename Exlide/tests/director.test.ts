@@ -160,4 +160,40 @@ describe('Director', () => {
     expect(llm.requests[1]?.user).toContain('start with the agenda');
     expect(director.stats.errors).toBe(1);
   });
+
+  it('navigate shows another slide, notifies listeners and holds the director for the dwell', async () => {
+    const { clock, director, say } = setup([add('A'), add('B')]);
+    say('first topic.');
+    await director.tick();
+    clock.now = 10_000;
+    say('second topic.');
+    await director.tick();
+    const seen: Array<string | null> = [];
+    director.onDeckChange((d) => seen.push(d.currentId));
+    clock.now = 20_000;
+    expect(director.navigate(-1).currentId).toBe('s1');
+    expect(director.navigate(-1).currentId).toBe('s1'); // already first: no change, no event
+    expect(seen).toEqual(['s1']);
+    clock.now = 21_000;
+    say('back to the first topic.');
+    expect(await director.tick()).toBe('skipped-dwell');
+  });
+
+  it('close() discards a reply still in flight and stops further calls', async () => {
+    let reply: (text: string) => void = () => undefined;
+    const llm: LlmProvider = {
+      name: 'slow',
+      complete: () => new Promise<string>((resolve) => (reply = resolve)),
+    };
+    const transcript = new TranscriptBuffer();
+    const director = new Director({ llm, transcript, clock: () => 0, logger: silentLogger });
+    transcript.add({ text: 'hello.', isFinal: true, at: 0 });
+    const pending = director.tick();
+    director.close();
+    reply(add('Too late'));
+    expect(await pending).toBe('closed');
+    expect(director.deck.slides).toHaveLength(0);
+    transcript.add({ text: 'more.', isFinal: true, at: 0 });
+    expect(await director.tick()).toBe('closed');
+  });
 });

@@ -15,7 +15,7 @@ import {
   DIRECTOR_SYSTEM_PROMPT,
 } from './prompts.ts';
 import type { LlmProvider, LlmRequest } from './providers.ts';
-import { applyOperations } from './reducer.ts';
+import { applyOperations, navigate } from './reducer.ts';
 import { parseModelOutput, validateOperations, type DroppedOperation } from './schema.ts';
 import { applyStability, DEFAULT_STABILITY, dwellRemaining, type StabilityOptions } from './stability.ts';
 import type { TranscriptBuffer } from './transcript.ts';
@@ -58,6 +58,7 @@ export interface DirectorStats {
 }
 
 export type TickOutcome =
+  | 'closed'
   | 'skipped-busy'
   | 'skipped-idle'
   | 'skipped-dwell'
@@ -109,6 +110,7 @@ export class Director {
   private readonly listeners = new Set<(deck: DeckState) => void>();
   private currentDeck: DeckState;
   private busy = false;
+  private closed = false;
   private pendingSteering: string[] = [];
   private lastTranscriptVersion: number;
   readonly stats: DirectorStats = emptyStats();
@@ -143,13 +145,25 @@ export class Director {
     if (trimmed !== '') this.pendingSteering.push(trimmed);
   }
 
+  /** Speaker navigation (previous / next buttons). Restarts the stability dwell. */
+  navigate(delta: number): DeckState {
+    this.publish(navigate(this.currentDeck, delta, this.deps.clock()));
+    return this.currentDeck;
+  }
+
   /** Milliseconds until the stability rule lets the director change the deck. */
   dwellRemaining(): number {
     return dwellRemaining(this.currentDeck, this.deps.clock(), this.options.stability);
   }
 
+  /** Ends the session: no more calls, and a reply still in flight is discarded. Navigation still works. */
+  close(): void {
+    this.closed = true;
+  }
+
   async tick(): Promise<TickOutcome> {
     const { transcript, logger } = this.deps;
+    if (this.closed) return 'closed';
     this.stats.ticks += 1;
     if (this.busy) {
       this.stats.skippedBusy += 1;
@@ -214,6 +228,7 @@ export class Director {
       }
     }
 
+    if (this.closed) return 'closed';
     const changes = attempt.ops.filter((op) => op.op !== 'no_change');
     if (changes.length === 0) {
       this.stats.noChangeReplies += 1;
@@ -232,9 +247,14 @@ export class Director {
     const next = applyOperations(this.currentDeck, report.valid, now);
     this.stats.appliedOps += report.valid.length;
     if (next === this.currentDeck) return 'no-change';
+    this.publish(next);
+    return 'changed';
+  }
+
+  private publish(next: DeckState): void {
+    if (next === this.currentDeck) return;
     this.currentDeck = next;
     for (const listener of this.listeners) listener(next);
-    return 'changed';
   }
 
   private async attempt(userPrompt: string, deck: DeckState): Promise<Attempt> {

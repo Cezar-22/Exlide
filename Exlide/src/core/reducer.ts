@@ -74,3 +74,16 @@ export function applyOperation(deck: DeckState, op: Operation, now: number): Dec
 export function applyOperations(deck: DeckState, ops: readonly Operation[], now: number): DeckState {
   return ops.reduce((d, op) => applyOperation(d, op, now), deck);
 }
+
+/**
+ * Speaker navigation (previous / next): shows the slide `delta` places away,
+ * clamped to the deck. Content is untouched. It counts as a change on screen,
+ * so the stability dwell restarts and the director leaves the slide alone.
+ */
+export function navigate(deck: DeckState, delta: number, now: number): DeckState {
+  const index = deck.slides.findIndex((s) => s.id === deck.currentId);
+  if (index === -1) return deck;
+  const target = deck.slides[Math.min(deck.slides.length - 1, Math.max(0, index + delta))];
+  if (!target || target.id === deck.currentId) return deck;
+  return commit(deck, { currentId: target.id }, now);
+}

@@ -52,6 +52,17 @@ export class Session {
     this.timer = null;
   }
 
+  /** Ends the lesson: the deck freezes as it is (a reply still in flight is dropped). */
+  end(): void {
+    this.stop();
+    this.director.close();
+  }
+
+  /** Previous / next slide, by the speaker. */
+  navigate(delta: number): void {
+    this.director.navigate(delta);
+  }
+
   addSegment(segment: TranscriptSegment): void {
     this.transcript.add(segment);
   }
@@ -68,7 +79,7 @@ export class Session {
     const provider = this.options.llm.name;
     if (outcome === 'error') {
       this.options.onStatus({ kind: 'llm-unreachable', provider, local: provider.startsWith('ollama') });
-    } else if (outcome !== 'skipped-busy' && outcome !== 'skipped-idle') {
+    } else if (outcome !== 'skipped-busy' && outcome !== 'skipped-idle' && outcome !== 'closed') {
       this.options.onStatus({ kind: 'stats', provider, calls: stats.calls, changes: stats.appliedOps });
     }
   }
