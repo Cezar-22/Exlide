@@ -225,3 +225,101 @@ body {
 #app[hidden] {
   display: none;
 }
+
+/* "Save as PDF": one 16:9 page per slide; only exists while printing (print-deck.ts) */
+.print-deck {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: 10in 5.625in;
+    margin: 0;
+  }
+
+  html,
+  body {
+    height: auto;
+    background: #fff;
+  }
+
+  body > :not(.print-deck) {
+    display: none !important;
+  }
+
+  .print-deck {
+    display: block;
+    color: #1d2320;
+    font-family: 'Manrope', system-ui, sans-serif;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-slide {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 10in;
+    height: 5.625in;
+    padding: 0.5in 0.8in 0.7in;
+    overflow: hidden;
+    border-left: 0.14in solid oklch(0.62 0.17 152);
+    background: #fff;
+    break-after: page;
+  }
+
+  .print-slide:last-child {
+    break-after: auto;
+  }
+
+  .print-slide h2 {
+    margin: 0 0 0.28in;
+    padding-bottom: 0.14in;
+    border-bottom: 3px solid oklch(0.62 0.17 152);
+    font-family: 'Sora', 'Manrope', system-ui, sans-serif;
+    font-size: 26pt;
+    line-height: 1.15;
+  }
+
+  .print-slide ul {
+    margin: 0;
+    padding-left: 0.3in;
+    font-size: 17pt;
+    line-height: 1.35;
+  }
+
+  .print-slide li {
+    margin: 0.07in 0;
+  }
+
+  .print-slide li::marker {
+    color: oklch(0.62 0.17 152);
+  }
+
+  .print-slide footer {
+    position: absolute;
+    right: 0.5in;
+    bottom: 0.25in;
+    left: 0.8in;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #6b726e;
+    font-size: 9pt;
+  }
+
+  .print-brand {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-weight: 700;
+  }
+
+  .print-brand .brand-mark {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+  }
+}
