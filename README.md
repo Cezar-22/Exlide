@@ -4,6 +4,64 @@ Exlide is a live presentation tool. It listens to the speaker, transcribes the s
 
 The app runs in a browser and, later, as a Windows `.exe` built with Tauri, from one codebase. It works with free providers by default.
 
+## For teachers
+
+You teach, Exlide makes the slides. Nothing to prepare.
+
+**You need:** a Windows 10 or 11 laptop with an NVIDIA graphics card (an RTX 5050 or better is ideal), a microphone, and internet during the lesson (the browser turns your voice into text online).
+
+**Install (only once)**
+1. Download **Exlide-Setup-1.0.0-beta.exe** from the [release page](https://github.com/Cezar-22/Exlide/releases/tag/v1.0.0-beta).
+2. Double-click it. If Windows says "Windows protected your PC", click **More info**, then **Run anyway** (the beta is not signed yet).
+3. Wait until it says "Exlide is installed". The first time it downloads the free AI (about 5 GB), which can take a while.
+
+**Start a lesson**
+1. Double-click **Exlide** on the desktop. (Or type `exlide` in a Command Prompt or PowerShell window.)
+2. Exlide opens in Edge. Press **Start** and allow the microphone.
+3. Teach normally. Your words appear at the bottom, and slides follow a few seconds later.
+
+**The buttons at the bottom**
+
+| Button | What it does |
+|---|---|
+| Microphone / pause | Pause listening, press again to continue. The slides stay. |
+| Square (stop) | End the lesson. The slides stay on screen and Exlide offers to save them as a PDF. |
+| Text box | Type a short instruction and press Enter, e.g. "add a slide with an exercise" or "skip the history". |
+| `<` and `>` | Previous and next slide. The arrow keys and a presentation clicker work too. |
+
+**Save the slides as a PDF:** press the square (stop), then **Save as PDF**. In the print window, choose **Save as PDF** as the printer and press Save.
+
+**Teaching in Romanian:** on the start page, open **Settings**, set **Language / Limba** to Română and press Save.
+
+**If something goes wrong**
+- *Your words don't appear at the bottom:* make sure your microphone is the default one in Windows (Settings, System, Sound, Input) and close Teams, Zoom or Discord. More help: [Mic troubleshooting](#mic-troubleshooting).
+- *"The AI model is not running":* wait a minute after turning the laptop on, then open Exlide again.
+- *Uninstall:* Windows Settings, Apps, Exlide, Uninstall.
+
+### Pentru profesori (Română)
+
+Tu predai, Exlide face slide-urile. Nu trebuie să pregătești nimic.
+
+**Ai nevoie de:** un laptop cu Windows 10 sau 11 și placă video NVIDIA (ideal RTX 5050 sau mai bună), un microfon și internet în timpul lecției (browserul transformă vocea în text online).
+
+**Instalare (o singură dată)**
+1. Descarcă **Exlide-Setup-1.0.0-beta.exe** de pe [pagina versiunii](https://github.com/Cezar-22/Exlide/releases/tag/v1.0.0-beta).
+2. Dă dublu-clic pe el. Dacă Windows spune „Windows protected your PC”, apasă **More info**, apoi **Run anyway** (versiunea beta nu este încă semnată).
+3. Așteaptă până scrie „Exlide is installed”. Prima dată se descarcă AI-ul gratuit (aproximativ 5 GB), ceea ce poate dura.
+
+**Începe o lecție**
+1. Dă dublu-clic pe **Exlide** de pe desktop. (Sau scrie `exlide` într-o fereastră Command Prompt sau PowerShell.)
+2. Exlide se deschide în Edge. Apasă **Începe** și permite microfonul.
+3. Predă normal. Cuvintele tale apar jos, iar slide-urile apar după câteva secunde.
+
+**Butoanele de jos:** microfon / pauză (oprește ascultarea pentru moment), pătrat / stop (încheie lecția, slide-urile rămân și le poți salva ca PDF), căsuța de text (scrii o instrucțiune scurtă și apeși Enter, de ex. „adaugă un slide cu un exercițiu”), `<` și `>` (slide-ul anterior și următor; merg și săgețile sau o telecomandă de prezentare).
+
+**Salvare ca PDF:** apasă pătratul (stop), apoi **Salvează ca PDF**. În fereastra de imprimare alege „Salvare ca PDF” la imprimantă și apasă Salvare.
+
+**Limba română:** pe pagina de start deschide **Setări**, alege **Language / Limba**: Română și apasă Salvează.
+
+**Dezinstalare:** Setări Windows, Aplicații, Exlide, Dezinstalare.
+
 ## Repository layout
 
 ```
@@ -19,6 +77,7 @@ Project/                 repo root
     fixtures/            recorded transcripts for replay mode
     scripts/             Node scripts (replay)
     tests/               Vitest tests
+    installer/           Windows beta installer (npm run installer)
 ```
 
 ## What the initial commit contains
@@ -78,13 +137,19 @@ Presentation controls (bottom bar, left to right):
 - **Steering input**, then **previous / slide counter / next**. The arrow keys and PageUp / PageDown (what presentation clickers send) also navigate, unless you're typing in the steering box. Going back counts as a change on screen, so the director leaves the slide alone for the 8 s dwell. New content still jumps to the slide it belongs to.
 - **PDF:** "Save as PDF" lays the deck out as one 16:9 page per slide (white page, green accents, logo and page number in the footer) and opens the browser's print window. Choose "Save as PDF" as the printer. The suggested file name is `Exlide - <first slide title> - <date>`. No PDF library is used.
 
+Beta installer (1.0.0-beta): `npm run installer` builds `Exlide-Setup-1.0.0-beta.exe`. It installs Exlide per-user (no admin), installs Ollama if missing, downloads `llama3.1:8b`, and adds the `exlide` command, Start menu and desktop shortcuts, and an uninstall entry. `exlide` starts Ollama and a tiny local web server, then opens Edge. Tested on the dev machine in a scratch folder (install, update over a running copy, uninstall). Not yet tested on a clean laptop.
+
 Still missing: speech input inside Tauri (step 4), live loop and proxy (step 5), Tauri packaging (step 6).
 
 ## Run
 
+This section is for developers. Teachers: see [For teachers](#for-teachers).
+
 Requires Node.js 22.18+ (developed on 24.20).
 
-**Quick start:** type `exlide` in any new terminal (cmd, PowerShell or Git Bash). It installs dependencies on the first run, starts the dev server and opens http://localhost:5173 in Edge. Stop it with Ctrl+C. The launchers are `Exlide/bin/exlide.cmd` and `Exlide/bin/exlide`, and `Exlide/bin` was added to the user PATH. On another machine, add that folder to PATH yourself. `EXLIDE_NO_BROWSER=1` skips opening the browser.
+**Two `exlide` commands.** The installed app (from the setup .exe) has its own `exlide`, which serves the built app on http://localhost:5174. The developer `exlide` below runs the dev server from the source on port 5173. They can't clash on ports, but if both are on PATH, the one listed first wins.
+
+**Quick start (developer):** type `exlide` in any new terminal (cmd, PowerShell or Git Bash). It installs dependencies on the first run, starts the dev server and opens http://localhost:5173 in Edge. Stop it with Ctrl+C. The launchers are `Exlide/bin/exlide.cmd` and `Exlide/bin/exlide`, and `Exlide/bin` was added to the user PATH. On another machine, add that folder to PATH yourself. `EXLIDE_NO_BROWSER=1` skips opening the browser.
 
 Manual way:
 
@@ -107,6 +172,15 @@ npm run build:single     # writes Exlide/dist-single/index.html (~760 kB, fonts 
 Double-click that file to open it in Chrome or Edge, and add `?demo` to the URL to see the demo. Caveats: on `file://` the browser asks for mic permission more often. Browsers also send `Origin: null` from `file://`, which Ollama's default allow-list probably rejects, so set `OLLAMA_ORIGINS=*` (untested) or use `npm run dev` instead.
 
 Director without a mic: start Ollama (see Providers), run `npm run dev`, open http://localhost:5173/?paste, paste a transcript (or a file from `Exlide/fixtures/`) and press Play. `?paste=4` plays it 4x faster. Type steering notes in the bottom input.
+
+**Windows installer (beta):**
+
+```
+cd Exlide
+npm run installer        # writes Exlide/release/Exlide-Setup-<version>.exe
+```
+
+The build uses IExpress, which ships with Windows, so nothing extra needs installing. The repo path must not contain spaces (an IExpress limit). The release settings (model `llama3.1:8b`, 6 s updates, debug log off) are fixed in `Exlide/installer/build.ps1`, so a developer `.env` can't leak into a release. Test an install without touching PATH or shortcuts: unpack with `Exlide-Setup-<version>.exe /Q /C /T:<folder>`, then run `powershell -ExecutionPolicy Bypass -File <folder>\install.ps1 -InstallDir <scratch> -NoPath -NoShortcuts -NoLaunch`. `install.ps1` also takes `-Model <name>`, `-SkipOllama` and `-SkipModel`.
 
 Tauri build: not set up yet (step 6).
 
@@ -145,6 +219,7 @@ Fixture format (`Exlide/src/core/fixture.ts`): `[mm:ss] spoken text`, `[mm:ss] >
 - How decks render and animate: `Exlide/src/ui/deck-view.ts`. Demo script: `Exlide/src/ui/demo.ts`.
 - Presentation buttons (logo, mic/pause, stop, previous/next, counter): `Exlide/src/ui/controls.ts`, wired in `Exlide/src/main.ts` (`mountMic`, `mountEnd`, `mountNavigation`, keyboard keys in `NAV_KEYS`). Navigation logic: `navigate` in `Exlide/src/core/reducer.ts`. End-of-lesson dialog: `Exlide/src/ui/end-dialog.ts`.
 - PDF export: page layout in the `@media print` block of `Exlide/src/ui/styles.css`, page building in `Exlide/src/ui/print-deck.ts`, file name in `Exlide/src/core/export.ts`.
+- Installer: `Exlide/installer/`. `install.ps1` (what setup does, its steps and default model), `exlide.ps1` (what the `exlide` command starts), `server.ps1` (local web server, port 5174), `uninstall.ps1`, `build.ps1` (release settings and packaging).
 - Single-file build: the `inlineIntoHtml` plugin in `Exlide/vite.config.ts`.
 - Director behavior: `Exlide/src/core/director.ts`, the prompt in `Exlide/src/core/prompts.ts`, stability thresholds in `DEFAULT_STABILITY` (`Exlide/src/core/stability.ts`), transcript window and token budget in `DEFAULT_DIRECTOR_OPTIONS` (`director.ts`). Check every change with `npm run replay`.
 - Add an LLM provider: implement `LlmProvider` in `Exlide/src/adapters/llm/` (no key needed) or `Exlide/server/llm/` (needs a key), then add it to `Exlide/src/adapters/llm/index.ts` and `makeProvider` in `Exlide/scripts/replay.ts`.
