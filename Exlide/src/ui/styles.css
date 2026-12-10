@@ -444,9 +444,120 @@ body {
   outline-offset: 2px;
 }
 
-/* "Save as PDF": one 16:9 page per slide; only exists while printing (print-deck.ts) */
+/* "Save as PDF": one 16:9 page per slide; only exists while printing (print-deck.ts).
+   The page layout below applies outside @media print too, so print-deck.ts can
+   measure the pages off screen (.measuring) and shrink text that would not fit. */
 .print-deck {
   display: none;
+}
+
+.print-deck.measuring {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: -20000px;
+  visibility: hidden;
+  color: #1d2320;
+  font-family: 'Manrope', system-ui, sans-serif;
+}
+
+.print-slide {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 10in;
+  height: 5.625in;
+  padding: 0.5in 0.8in 0.7in;
+  overflow: hidden;
+  border-left: 0.14in solid oklch(0.62 0.17 152);
+  background: #fff;
+  break-after: page;
+}
+
+.print-slide:last-child {
+  break-after: auto;
+}
+
+.print-slide h2 {
+  margin: 0 0 0.28in;
+  padding-bottom: 0.14in;
+  border-bottom: 3px solid oklch(0.62 0.17 152);
+  font-family: 'Sora', 'Manrope', system-ui, sans-serif;
+  font-size: 26pt;
+  line-height: 1.15;
+}
+
+.print-slide ul {
+  margin: 0;
+  padding-left: 0.3in;
+  font-size: 17pt;
+  line-height: 1.35;
+}
+
+.print-slide li {
+  margin: 0.07in 0;
+}
+
+.print-slide.has-image .print-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 0.35in;
+  align-items: center;
+}
+
+.print-slide:not(.has-image) .slide-figure {
+  display: none;
+}
+
+.print-slide .slide-figure {
+  margin: 0;
+}
+
+.print-slide .slide-figure img {
+  display: block;
+  width: 100%;
+  max-height: 2.6in;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.print-slide .slide-figure figcaption {
+  margin-top: 0.05in;
+  color: #6b726e;
+  font-size: 7pt;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.print-slide li::marker {
+  color: oklch(0.62 0.17 152);
+}
+
+.print-slide footer {
+  position: absolute;
+  right: 0.5in;
+  bottom: 0.25in;
+  left: 0.8in;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #6b726e;
+  font-size: 9pt;
+}
+
+.print-brand {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 700;
+}
+
+.print-brand .brand-mark {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
 }
 
 @media print {
@@ -471,104 +582,5 @@ body {
     font-family: 'Manrope', system-ui, sans-serif;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-  }
-
-  .print-slide {
-    position: relative;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    width: 10in;
-    height: 5.625in;
-    padding: 0.5in 0.8in 0.7in;
-    overflow: hidden;
-    border-left: 0.14in solid oklch(0.62 0.17 152);
-    background: #fff;
-    break-after: page;
-  }
-
-  .print-slide:last-child {
-    break-after: auto;
-  }
-
-  .print-slide h2 {
-    margin: 0 0 0.28in;
-    padding-bottom: 0.14in;
-    border-bottom: 3px solid oklch(0.62 0.17 152);
-    font-family: 'Sora', 'Manrope', system-ui, sans-serif;
-    font-size: 26pt;
-    line-height: 1.15;
-  }
-
-  .print-slide ul {
-    margin: 0;
-    padding-left: 0.3in;
-    font-size: 17pt;
-    line-height: 1.35;
-  }
-
-  .print-slide li {
-    margin: 0.07in 0;
-  }
-
-  .print-slide.has-image .print-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    gap: 0.35in;
-    align-items: center;
-  }
-
-  .print-slide:not(.has-image) .slide-figure {
-    display: none;
-  }
-
-  .print-slide .slide-figure {
-    margin: 0;
-  }
-
-  .print-slide .slide-figure img {
-    display: block;
-    width: 100%;
-    max-height: 3.1in;
-    object-fit: contain;
-    border-radius: 6px;
-  }
-
-  .print-slide .slide-figure figcaption {
-    margin-top: 0.05in;
-    color: #6b726e;
-    font-size: 7pt;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-  }
-
-  .print-slide li::marker {
-    color: oklch(0.62 0.17 152);
-  }
-
-  .print-slide footer {
-    position: absolute;
-    right: 0.5in;
-    bottom: 0.25in;
-    left: 0.8in;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    color: #6b726e;
-    font-size: 9pt;
-  }
-
-  .print-brand {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    font-weight: 700;
-  }
-
-  .print-brand .brand-mark {
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
   }
 }

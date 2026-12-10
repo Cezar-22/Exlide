@@ -9,6 +9,7 @@ import Reveal from 'reveal.js';
 import 'reveal.js/reveal.css';
 import 'reveal.js/theme/black.css';
 import type { DeckState, Slide, SlideImage } from '../core/deck.ts';
+import { shrinkToFit } from './fit.ts';
 
 type RevealApi = InstanceType<typeof Reveal>;
 
@@ -74,6 +75,7 @@ export class DeckView {
       backgroundTransition: 'fade',
     });
     await reveal.initialize();
+    reveal.on('slidechanged', () => this.fitCurrent());
     this.reveal = reveal;
     this.slidesEl.replaceChildren();
     this.updateEmptyState(0);
@@ -106,8 +108,19 @@ export class DeckView {
     reveal.sync();
     const index = deck.slides.findIndex((s) => s.id === deck.currentId);
     if (index !== -1) reveal.slide(index);
+    this.fitCurrent();
     this.updateEmptyState(deck.slides.length);
     this.rendered = deck;
+  }
+
+  /** Shrinks the slide on screen until it fits the slide height (see fit.ts), then re-centres it. */
+  private fitCurrent(): void {
+    const reveal = this.reveal;
+    const section = reveal?.getCurrentSlide();
+    if (!reveal || !section || !this.slidesEl.contains(section)) return;
+    const height = Number(reveal.getConfig().height) || 700;
+    shrinkToFit(section, () => section.scrollHeight <= height);
+    reveal.layout();
   }
 
   private updateEmptyState(slideCount: number): void {
@@ -167,7 +180,7 @@ export class DeckView {
     const figure = makeFigure(slide.image, (ready) => {
       section.classList.add('has-image');
       ready.classList.add(ENTER_CLASS);
-      this.reveal?.layout(); // the slide is two columns now
+      this.fitCurrent(); // the slide is two columns now
     });
     body.append(figure);
   }
