@@ -10,6 +10,7 @@ import { applyOperations } from './core/reducer.ts';
 import { validateOperations } from './core/schema.ts';
 import { strings, type Strings } from './i18n.ts';
 import { applySettings, browserStore, defaultSettings, loadSettings, saveSettings } from './settings.ts';
+import { browserKind } from './ui/browser.ts';
 import { CaptionBar } from './ui/caption.ts';
 import { Controls } from './ui/controls.ts';
 import { createConsoleDebugLogger } from './ui/debug-console.ts';
@@ -276,6 +277,9 @@ if (params.has('demo')) {
       if (!session) return;
       const mic = mountMic(config, session, caption, t);
       mountEnd(session, t, mic, caption);
+      // Edge recognized speech worse than Chrome in real lessons. The tip goes away with the first words;
+      // set before the mic starts so a mic problem hint still replaces it.
+      if (browserKind(navigator.userAgent) === 'edge') caption.hint(t.edgeTip);
       await mic.toggle(); // same click as Start, so the mic permission prompt appears right away
     },
   });

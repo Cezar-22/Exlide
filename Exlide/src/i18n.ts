@@ -49,6 +49,8 @@ export interface Strings {
   micUnavailable: (reason: string) => string;
   micHints: Record<MicHint, string>;
   sttErrors: Record<SttErrorCode, string>;
+  /** Shown once when the app runs in Edge. */
+  edgeTip: string;
   // end of the presentation
   ended: string;
   endTitle: string;
@@ -82,7 +84,7 @@ const en: Strings = {
       <li>Use the arrows (or a presentation clicker) to go back and forth, and the pause button to pause the mic.</li>
       <li>Press the stop button to end the lesson. The slides stay on screen and you can save them as a PDF.</li>
     </ol>
-    <p class="hint">Needs Chrome or Edge and an internet connection for speech recognition (the browser sends the audio to Google or Microsoft). Slides are made by an AI model running on this computer (Ollama), so lesson content stays local.</p>
+    <p class="hint">Works best in Google Chrome (Edge also works, but recognized speech less accurately in tests). Needs an internet connection for speech recognition (the browser sends the audio to Google or Microsoft). Slides are made by an AI model running on this computer (Ollama), so lesson content stays local.</p>
     <div class="actions"><button type="button" class="primary" data-close>Got it</button></div>`,
   settingsTitle: 'Settings',
   languageLabel: 'Language / Limba',
@@ -121,14 +123,15 @@ const en: Strings = {
       'The mic picks up sound but no words come back. Speak a full sentence close to the mic, check the language in Settings, or try another mic.',
   },
   sttErrors: {
-    unsupported: 'Speech recognition needs Chrome or Edge.',
+    unsupported: 'Speech recognition needs Google Chrome (or Edge).',
     'not-allowed': 'Microphone permission denied. Allow it in the browser address bar.',
-    'service-not-allowed': 'Speech recognition is blocked in this browser. Use Chrome or Edge.',
+    'service-not-allowed': 'Speech recognition is blocked in this browser. Use Google Chrome (or Edge).',
     'audio-capture': 'No microphone found. Check that one is connected and set as the default input.',
     'language-not-supported': 'This language is not supported for speech recognition.',
     network: 'Speech service unreachable. Check the internet connection.',
     'start-failed': 'Speech recognition did not start. Press the mic button again.',
   },
+  edgeTip: 'Tip: Exlide works best in Google Chrome. In Edge, speech is recognized less accurately. Open this page in Chrome, or install Chrome and start Exlide again.',
   ended: 'Presentation ended',
   endTitle: 'Presentation ended',
   endBody: (n) =>
@@ -156,7 +159,7 @@ const ro: Strings = {
       <li>Folosește săgețile (sau o telecomandă de prezentare) ca să mergi înainte și înapoi, iar butonul de pauză ca să oprești microfonul pentru moment.</li>
       <li>Apasă butonul de stop ca să închei lecția. Slide-urile rămân pe ecran și le poți salva ca PDF.</li>
     </ol>
-    <p class="hint">Funcționează în Chrome sau Edge și are nevoie de internet pentru recunoașterea vocii (browserul trimite sunetul la Google sau Microsoft). Slide-urile sunt create de un model AI care rulează pe acest calculator (Ollama), deci conținutul lecției rămâne local.</p>
+    <p class="hint">Funcționează cel mai bine în Google Chrome (merge și în Edge, dar la teste a recunoscut vorbirea mai puțin exact). Are nevoie de internet pentru recunoașterea vocii (browserul trimite sunetul la Google sau Microsoft). Slide-urile sunt create de un model AI care rulează pe acest calculator (Ollama), deci conținutul lecției rămâne local.</p>
     <div class="actions"><button type="button" class="primary" data-close>Am înțeles</button></div>`,
   settingsTitle: 'Setări',
   languageLabel: 'Language / Limba',
@@ -195,14 +198,15 @@ const ro: Strings = {
       'Microfonul aude sunet, dar nu se recunosc cuvinte. Spune o propoziție întreagă aproape de microfon, verifică limba din Setări sau încearcă alt microfon.',
   },
   sttErrors: {
-    unsupported: 'Recunoașterea vocii funcționează doar în Chrome sau Edge.',
+    unsupported: 'Recunoașterea vocii funcționează doar în Google Chrome (sau Edge).',
     'not-allowed': 'Accesul la microfon a fost refuzat. Permite-l din bara de adrese a browserului.',
-    'service-not-allowed': 'Recunoașterea vocii este blocată în acest browser. Folosește Chrome sau Edge.',
+    'service-not-allowed': 'Recunoașterea vocii este blocată în acest browser. Folosește Google Chrome (sau Edge).',
     'audio-capture': 'Nu am găsit niciun microfon. Verifică dacă este conectat și setat ca intrare implicită.',
     'language-not-supported': 'Limba aleasă nu este suportată pentru recunoașterea vocii.',
     network: 'Serviciul de recunoaștere a vocii nu răspunde. Verifică conexiunea la internet.',
     'start-failed': 'Recunoașterea vocii nu a pornit. Apasă din nou butonul de microfon.',
   },
+  edgeTip: 'Sfat: Exlide funcționează cel mai bine în Google Chrome. În Edge, vorbirea este recunoscută mai puțin exact. Deschide pagina în Chrome sau instalează Chrome și pornește din nou Exlide.',
   ended: 'Prezentare încheiată',
   endTitle: 'Prezentare încheiată',
   endBody: (n) =>
