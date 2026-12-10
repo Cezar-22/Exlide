@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { MockLlmProvider } from '../src/adapters/llm/mock.ts';
 import { silentLogger } from '../src/core/debug.ts';
+import { emptyDeck, wordCount } from '../src/core/deck.ts';
 import { parseFixture } from '../src/core/fixture.ts';
-import { runReplay } from '../src/core/replay.ts';
+import { applyOperations } from '../src/core/reducer.ts';
+import { bulletStats, runReplay } from '../src/core/replay.ts';
 
 const FIXTURE = `
 [00:00] Today I want to talk about solar panels on a normal house.
@@ -53,5 +55,19 @@ describe('runReplay', () => {
     expect(report.screenChanges).toBeGreaterThan(3);
     expect(report.minOnScreenMs).toBeGreaterThanOrEqual(8000);
     expect(report.stats.skippedDwell).toBeGreaterThan(0);
+  });
+});
+
+describe('bullet length', () => {
+  it('counts words, not symbols, and flags bullets over the short limit', () => {
+    expect(wordCount('F = m·a')).toBe(2);
+    expect(wordCount('2 kg pushed at 3 m/s² → 6 N')).toBe(8);
+    const deck = applyOperations(
+      emptyDeck(0),
+      [{ op: 'add_slide', title: 'T', bullets: ['Short one', 'This bullet is a whole sentence copied from the speaker, far too long'] }],
+      0,
+    );
+    expect(bulletStats(deck)).toEqual({ count: 2, avgWords: 7.5, overShort: 1 });
+    expect(bulletStats(emptyDeck(0))).toEqual({ count: 0, avgWords: null, overShort: 0 });
   });
 });

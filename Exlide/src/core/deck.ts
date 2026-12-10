@@ -41,7 +41,14 @@ export const LIMITS = {
   maxBullets: 5,
   maxBulletLength: 120,
   maxTitleLength: 80,
+  /** What the prompt asks for: a bullet is a short phrase of at most this many words. */
+  shortBulletWords: 8,
 } as const;
+
+/** Words in a bullet; symbols such as "=", "→" or "+" don't count. */
+export function wordCount(text: string): number {
+  return text.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
+}
 
 export function emptyDeck(now = 0): DeckState {
   return { slides: [], currentId: null, changedAt: now, nextSeq: 1, version: 0 };

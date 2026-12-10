@@ -12,6 +12,7 @@ import { parseArgs } from 'node:util';
 import { MockLlmProvider } from '../src/adapters/llm/mock.ts';
 import { OllamaProvider } from '../src/adapters/llm/ollama.ts';
 import { createDebugLogger, silentLogger } from '../src/core/debug.ts';
+import { LIMITS } from '../src/core/deck.ts';
 import { fixtureLanguageCode, parseFixture } from '../src/core/fixture.ts';
 import { langOf } from '../src/core/language.ts';
 import type { LlmProvider } from '../src/core/providers.ts';
@@ -65,6 +66,9 @@ function printReport(fixture: string, r: ReplayReport): void {
   console.log(`ticks ${s.ticks}: skipped idle ${s.skippedIdle}, dwell ${s.skippedDwell}, busy ${s.skippedBusy}`);
   console.log(`latency avg ${seconds(r.avgLatencyMs)}, p95 ${seconds(r.p95LatencyMs)}`);
   console.log(`screen changes ${r.screenChanges}, shortest time on screen ${seconds(r.minOnScreenMs)}`);
+  const b = r.bullets;
+  const avg = b.avgWords === null ? '-' : b.avgWords.toFixed(1);
+  console.log(`bullets ${b.count}: avg ${avg} words, over ${LIMITS.shortBulletWords} words ${b.overShort}`);
   console.log('final deck:');
   for (const slide of r.finalDeck.slides) {
     const marker = slide.id === r.finalDeck.currentId ? '>' : ' ';

@@ -3,7 +3,7 @@
 // providers on the same fixture.
 
 import type { DebugLogger } from './debug.ts';
-import { currentSlide, type DeckState } from './deck.ts';
+import { currentSlide, type DeckState, LIMITS, wordCount } from './deck.ts';
 import { Director, type DirectorOptions, type DirectorStats, type TickOutcome } from './director.ts';
 import type { FixtureEvent } from './fixture.ts';
 import type { LlmProvider } from './providers.ts';
@@ -36,6 +36,8 @@ export interface ReplayReport {
   avgLatencyMs: number | null;
   p95LatencyMs: number | null;
   validRate: number | null;
+  /** Bullet length on the final deck: long bullets overflow the slide. */
+  bullets: { count: number; avgWords: number | null; overShort: number };
   finalDeck: DeckState;
   timeline: TimelineEntry[];
 }
@@ -44,6 +46,15 @@ function percentile(values: readonly number[], p: number): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)] ?? null;
+}
+
+export function bulletStats(deck: DeckState): ReplayReport['bullets'] {
+  const words = deck.slides.flatMap((s) => s.bullets.map(wordCount));
+  return {
+    count: words.length,
+    avgWords: words.length > 0 ? words.reduce((a, b) => a + b, 0) / words.length : null,
+    overShort: words.filter((n) => n > LIMITS.shortBulletWords).length,
+  };
 }
 
 export async function runReplay(
@@ -105,6 +116,7 @@ export async function runReplay(
     avgLatencyMs: latencies.length > 0 ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length) : null,
     p95LatencyMs: percentile(latencies, 95),
     validRate: judged > 0 ? stats.validOps / judged : null,
+    bullets: bulletStats(director.deck),
     finalDeck: director.deck,
     timeline,
   };
