@@ -196,4 +196,23 @@ describe('Director', () => {
     transcript.add({ text: 'more.', isFinal: true, at: 0 });
     expect(await director.tick()).toBe('closed');
   });
+
+  it('setImage publishes a picture, and ignores it after close()', async () => {
+    const { director, say } = setup([add('Solar', ['a', 'b', 'c'])]);
+    say('solar panels.');
+    await director.tick();
+    const seen: number[] = [];
+    director.onDeckChange((d) => seen.push(d.version));
+    const photo = { url: 'https://img.example/p.jpg', alt: 'Panels', credit: 'c', sourceUrl: 'https://img.example/p' };
+    director.setImage('s1', photo);
+    expect(director.deck.slides[0]?.image).toEqual(photo);
+    expect(seen).toHaveLength(1);
+
+    const stopped = setup([add('Wind', ['a', 'b', 'c'])]);
+    stopped.say('wind turbines.');
+    await stopped.director.tick();
+    stopped.director.close();
+    stopped.director.setImage('s1', photo);
+    expect(stopped.director.deck.slides[0]?.image).toBeUndefined();
+  });
 });

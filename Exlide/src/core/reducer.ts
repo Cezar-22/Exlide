@@ -2,7 +2,7 @@
 // (schema.ts); on an unexpected reference it returns the deck unchanged
 // rather than throwing, so a bad op can never break the display.
 
-import { findSlide, type DeckState, type Slide } from './deck.ts';
+import { findSlide, type DeckState, type Slide, type SlideImage } from './deck.ts';
 import type { Operation } from './operations.ts';
 
 function sameList(a: readonly string[], b: readonly string[]): boolean {
@@ -73,6 +73,18 @@ export function applyOperation(deck: DeckState, op: Operation, now: number): Dec
 
 export function applyOperations(deck: DeckState, ops: readonly Operation[], now: number): DeckState {
   return ops.reduce((d, op) => applyOperation(d, op, now), deck);
+}
+
+/**
+ * Puts a picture on a slide. Comes from the illustrator, not from the model's
+ * operations. A slide keeps its first picture, so it never swaps while the
+ * class looks at it. Not a change for the stability dwell: the picture only
+ * decorates what is already on screen.
+ */
+export function setImage(deck: DeckState, slideId: string, image: SlideImage): DeckState {
+  const slide = findSlide(deck, slideId);
+  if (!slide || slide.image) return deck;
+  return { ...deck, slides: replaceSlide(deck, { ...slide, image }), version: deck.version + 1 };
 }
 
 /**

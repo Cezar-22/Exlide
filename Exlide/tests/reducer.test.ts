@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { currentSlide, emptyDeck, type DeckState } from '../src/core/deck.ts';
-import { applyOperation, applyOperations, navigate } from '../src/core/reducer.ts';
+import { applyOperation, applyOperations, navigate, setImage } from '../src/core/reducer.ts';
 
 function deckWith(titles: string[]): DeckState {
   return applyOperations(
@@ -109,5 +109,26 @@ describe('navigate', () => {
     expect(currentSlide(navigate(d, -5, 9))?.title).toBe('A');
     const empty = emptyDeck(0);
     expect(navigate(empty, 1, 9)).toBe(empty);
+  });
+});
+
+describe('setImage', () => {
+  const photo = { url: 'https://img.example/a.jpg', alt: 'A', credit: '"A" by B, CC BY 2.0', sourceUrl: 'https://img.example/a' };
+
+  it('puts a picture on a slide without restarting the dwell, and keeps the first one', () => {
+    const d = deckWith(['A', 'B']);
+    const withImage = setImage(d, 's1', photo);
+    expect(withImage.slides[0]?.image).toEqual(photo);
+    expect(withImage.version).toBe(d.version + 1);
+    expect(withImage.changedAt).toBe(d.changedAt);
+    expect(withImage.currentId).toBe(d.currentId);
+    expect(setImage(withImage, 's1', { ...photo, url: 'https://img.example/b.jpg' })).toBe(withImage);
+    expect(setImage(d, 'nope', photo)).toBe(d);
+  });
+
+  it('later bullet updates keep the picture', () => {
+    const d = setImage(deckWith(['A']), 's1', photo);
+    const updated = applyOperation(d, { op: 'update_bullets', slide: 's1', bullets: ['x', 'y'] }, 5);
+    expect(updated.slides[0]?.image).toEqual(photo);
   });
 });

@@ -5,7 +5,7 @@
 
 import type { DebugLogger } from './debug.ts';
 import type { Lang } from './language.ts';
-import { emptyDeck, type DeckState } from './deck.ts';
+import { emptyDeck, type DeckState, type SlideImage } from './deck.ts';
 import { DIRECTOR_REPLY_SCHEMA } from './json-schema.ts';
 import type { Operation } from './operations.ts';
 import {
@@ -15,7 +15,7 @@ import {
   DIRECTOR_SYSTEM_PROMPT,
 } from './prompts.ts';
 import type { LlmProvider, LlmRequest } from './providers.ts';
-import { applyOperations, navigate } from './reducer.ts';
+import { applyOperations, navigate, setImage } from './reducer.ts';
 import { parseModelOutput, validateOperations, type DroppedOperation } from './schema.ts';
 import { applyStability, DEFAULT_STABILITY, dwellRemaining, type StabilityOptions } from './stability.ts';
 import type { TranscriptBuffer } from './transcript.ts';
@@ -149,6 +149,11 @@ export class Director {
   navigate(delta: number): DeckState {
     this.publish(navigate(this.currentDeck, delta, this.deps.clock()));
     return this.currentDeck;
+  }
+
+  /** A picture from the illustrator. Ignored once the session is closed: a stopped deck stays as it is. */
+  setImage(slideId: string, image: SlideImage): void {
+    if (!this.closed) this.publish(setImage(this.currentDeck, slideId, image));
   }
 
   /** Milliseconds until the stability rule lets the director change the deck. */

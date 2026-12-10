@@ -1,10 +1,27 @@
 // Deck state. Immutable: every change produces a new object, so the renderer
 // can diff old vs new and never sees a half-applied state.
 
+/**
+ * A stock picture beside a slide's bullets. It comes from an image service,
+ * so every field is untrusted: render text with textContent, and only https
+ * URLs get this far (see core/illustrator.ts).
+ */
+export interface SlideImage {
+  /** https URL of the picture to show. */
+  readonly url: string;
+  readonly alt: string;
+  /** Title, author and licence, shown under the picture. */
+  readonly credit: string;
+  /** https page of the original, for the credit. */
+  readonly sourceUrl: string;
+}
+
 export interface Slide {
   readonly id: string;
   readonly title: string;
   readonly bullets: readonly string[];
+  /** Set by the illustrator, never by the model's operations. */
+  readonly image?: SlideImage;
 }
 
 export interface DeckState {
