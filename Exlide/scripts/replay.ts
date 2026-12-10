@@ -4,7 +4,7 @@
 // Feeds recorded transcripts through the director with no microphone and
 // prints a quality report, so providers and stability settings can be
 // compared on the same input. Reads .env (see the npm script) for
-// LLM_PROVIDER, LLM_MODEL, OLLAMA_URL, DIRECTOR_INTERVAL_MS, HOSTED_LLM_API_KEY.
+// LLM_PROVIDER, LLM_MODEL, OLLAMA_URL, DIRECTOR_INTERVAL_MS, GROQ_API_KEY.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -43,8 +43,8 @@ function makeProvider(name: string, model: string | undefined): LlmProvider {
         ...(model ? { model } : {}),
       });
     case 'groq': {
-      const apiKey = process.env['HOSTED_LLM_API_KEY'];
-      if (!apiKey) throw new Error('groq needs HOSTED_LLM_API_KEY in Exlide/.env');
+      const apiKey = process.env['GROQ_API_KEY'] || process.env['HOSTED_LLM_API_KEY'];
+      if (!apiKey) throw new Error('groq needs GROQ_API_KEY in Exlide/.env');
       return new OpenAiCompatibleProvider({ ...GROQ_DEFAULTS, apiKey, model: model || GROQ_DEFAULTS.model });
     }
     default:

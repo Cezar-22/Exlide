@@ -218,7 +218,7 @@ cd Exlide
 npm run replay                                   # all fixtures, provider from .env (default ollama)
 npm run replay -- --provider mock --no-latency   # offline pipeline check
 npm run replay -- --provider ollama --model qwen3:4b --fixture fixtures/git-basics.txt
-npm run replay -- --provider groq --interval 4000   # needs HOSTED_LLM_API_KEY in .env
+npm run replay -- --provider groq --interval 4000   # needs GROQ_API_KEY in .env
 npm run replay -- --verbose                      # also print every prompt / reply / dropped op
 npm run replay -- --json > report.json           # machine-readable, to compare providers
 ```
