@@ -14,6 +14,7 @@ const PUBLIC_ENV = [
   'PROXY_URL',
   'DIRECTOR_INTERVAL_MS',
   'IMAGE_PROVIDER',
+  'GROQ_MODEL', // a model name, not a secret: the Groq key never goes in this list
   'DEBUG',
 ] as const;
 

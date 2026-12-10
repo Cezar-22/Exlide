@@ -1,6 +1,8 @@
 // Runtime configuration for the browser / Tauri app, built from the
 // whitelisted env vars in vite.config.ts. No secrets ever pass through here.
 
+import { GROQ_MODEL } from './core/openai-chat.ts';
+
 export type SttProviderName = 'webspeech' | 'mock';
 export type LlmProviderName = 'ollama' | 'proxy' | 'mock';
 export type ImageProviderName = 'wikimedia' | 'openverse' | 'none';
@@ -16,6 +18,8 @@ export interface AppConfig {
   directorIntervalMs: number;
   /** Stock pictures on slides with 3+ bullets; 'none' turns them off. */
   imageProvider: ImageProviderName;
+  /** Model of the optional Groq assistant (the key is on the local server, never here). */
+  groqModel: string;
   debug: boolean;
 }
 
@@ -42,6 +46,7 @@ export function readConfig(env: Readonly<Record<string, string>>): AppConfig {
     proxyUrl: env['PROXY_URL'] ?? 'http://127.0.0.1:8787',
     directorIntervalMs: positiveInt(env['DIRECTOR_INTERVAL_MS'], 6000),
     imageProvider: pick(env['IMAGE_PROVIDER'], IMAGE_NAMES, 'wikimedia'),
+    groqModel: env['GROQ_MODEL'] || GROQ_MODEL,
     debug: env['DEBUG'] !== 'false',
   };
 }

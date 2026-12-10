@@ -26,4 +26,9 @@ describe('readConfig', () => {
     expect(readConfig({ IMAGE_PROVIDER: 'none' }).imageProvider).toBe('none');
     expect(readConfig({ IMAGE_PROVIDER: 'google' }).imageProvider).toBe('wikimedia');
   });
+
+  it('the Groq assistant model defaults to gpt-oss-120b', () => {
+    expect(readConfig({}).groqModel).toBe('openai/gpt-oss-120b');
+    expect(readConfig({ GROQ_MODEL: 'openai/gpt-oss-20b' }).groqModel).toBe('openai/gpt-oss-20b');
+  });
 });
