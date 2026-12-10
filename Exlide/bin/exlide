@@ -1,8 +1,8 @@
 #!/bin/sh
-# "exlide" command for Git Bash: same as exlide.cmd.
+# "exlide" command for Git Bash: same as exlide.cmd (opens Chrome, else Edge).
 cd "$(dirname "$0")/.." || exit 1
 [ -d node_modules ] || npm install || exit 1
 if [ "$EXLIDE_NO_BROWSER" != "1" ]; then
-  (sleep 3; cmd.exe //c start msedge http://localhost:5173/) &
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$(cygpath -w "$PWD/installer/open-browser.ps1")" -Url http://localhost:5173/ -WaitSeconds 30 &
 fi
 exec npm run dev

@@ -92,7 +92,7 @@ Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
   Where-Object { $_.CommandLine -like '*\server.ps1*' -and $_.CommandLine -like "*$InstallDir*" } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-foreach ($name in 'index.html', 'favicon.png', 'exlide.ico', 'exlide.ps1', 'exlide.cmd', 'server.ps1', 'uninstall.ps1', 'VERSION') {
+foreach ($name in 'index.html', 'favicon.png', 'exlide.ico', 'exlide.ps1', 'exlide.cmd', 'open-browser.ps1', 'server.ps1', 'uninstall.ps1', 'VERSION') {
   Copy-Item -Path (Join-Path $source $name) -Destination $InstallDir -Force
 }
 Info "Installed in $InstallDir"
@@ -157,6 +157,14 @@ if (-not $NoShortcuts) {
   Set-ItemProperty -Path $key -Name NoModify -Value 1 -Type DWord
   Set-ItemProperty -Path $key -Name NoRepair -Value 1 -Type DWord
   Info 'Added Exlide to the Start menu and the desktop.'
+}
+
+# Chrome check: Exlide opens in Chrome wherever it is installed, else in Edge.
+$browser = & (Join-Path $InstallDir 'open-browser.ps1') -Find
+if ($browser -notlike 'chrome|*' -and $browser -notlike 'custom|*') {
+  Write-Host ''
+  Warn 'Google Chrome was not found. Exlide works best in Chrome (speech recognition is more accurate).'
+  Warn 'Install it from https://www.google.com/chrome/ - Exlide will use it automatically. Until then it opens in Edge.'
 }
 
 Write-Host ''

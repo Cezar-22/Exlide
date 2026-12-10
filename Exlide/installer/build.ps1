@@ -33,7 +33,7 @@ New-Item -ItemType Directory -Force -Path $stage | Out-Null
 Copy-Item (Join-Path $app 'dist-single\index.html') $stage
 Copy-Item (Join-Path $app 'public\favicon.png') $stage
 Set-Content -Path (Join-Path $stage 'VERSION') -Value $version -Encoding ASCII -NoNewline
-foreach ($name in 'install.ps1', 'uninstall.ps1', 'exlide.ps1', 'server.ps1') {
+foreach ($name in 'install.ps1', 'uninstall.ps1', 'exlide.ps1', 'open-browser.ps1', 'server.ps1') {
   Copy-Item (Join-Path $PSScriptRoot $name) $stage
 }
 foreach ($name in 'setup.cmd', 'exlide.cmd') {

@@ -1,6 +1,7 @@
 # "exlide" for the installed app: makes sure Ollama (the local AI) and the
-# Exlide web server are running, then opens Exlide in Edge. Safe to run again
-# while Exlide is already open: it only opens another window.
+# Exlide web server are running, then opens Exlide in Chrome (found wherever
+# it is installed; Edge if there is no Chrome, see open-browser.ps1). Safe to
+# run again while Exlide is already open: it only opens another window.
 param(
   [int]$Port = 5174,
   [switch]$NoBrowser # start everything but do not open the browser (testing)
@@ -55,10 +56,6 @@ if (-not (Test-Url $url)) {
   }
 }
 
-# 3. Edge (speech recognition needs Edge or Chrome); fall back to the default browser.
+# 3. Chrome (speech recognition worked best there), else Edge, else the default browser.
 if ($NoBrowser) { exit 0 }
-try {
-  Start-Process -FilePath 'msedge' -ArgumentList $url
-} catch {
-  Start-Process -FilePath $url
-}
+& (Join-Path $PSScriptRoot 'open-browser.ps1') -Url $url
