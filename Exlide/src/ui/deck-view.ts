@@ -1,16 +1,39 @@
 // Thin wrapper around reveal.js. Takes immutable DeckState snapshots and
 // patches the DOM to match: unchanged slides and bullets are left alone (no
 // flicker), new or changed bullets fade in. All text goes in via textContent
-// because it comes from a model and is untrusted.
+// because it comes from a model and is untrusted. A slide's stock picture
+// (from the illustrator) joins only once it has loaded, so the bullets never
+// jump around an empty box and a dead link never shows a broken icon.
 
 import Reveal from 'reveal.js';
 import 'reveal.js/reveal.css';
 import 'reveal.js/theme/black.css';
-import type { DeckState, Slide } from '../core/deck.ts';
+import type { DeckState, Slide, SlideImage } from '../core/deck.ts';
 
 type RevealApi = InstanceType<typeof Reveal>;
 
 const ENTER_CLASS = 'enter';
+
+/**
+ * A picture with its credit line. Calls onReady once the picture has loaded;
+ * on an error it removes itself. Shared with the PDF pages (print-deck.ts).
+ */
+export function makeFigure(image: SlideImage, onReady: (figure: HTMLElement) => void): HTMLElement {
+  const figure = document.createElement('figure');
+  figure.className = 'slide-figure';
+  const img = document.createElement('img');
+  img.alt = image.alt;
+  img.decoding = 'async';
+  img.referrerPolicy = 'no-referrer';
+  const caption = document.createElement('figcaption');
+  caption.textContent = image.credit;
+  caption.title = image.sourceUrl;
+  figure.append(img, caption);
+  img.addEventListener('load', () => onReady(figure), { once: true });
+  img.addEventListener('error', () => figure.remove(), { once: true });
+  img.src = image.url;
+  return figure;
+}
 
 export class DeckView {
   private readonly root: HTMLDivElement;
@@ -99,7 +122,11 @@ export class DeckView {
     h2.textContent = slide.title;
     const ul = document.createElement('ul');
     for (const bullet of slide.bullets) ul.append(this.makeBullet(bullet));
-    section.append(h2, ul);
+    const body = document.createElement('div');
+    body.className = 'slide-body';
+    body.append(ul);
+    section.append(h2, body);
+    this.patchImage(section, slide);
     return section;
   }
 
@@ -119,6 +146,7 @@ export class DeckView {
       void h2.offsetWidth; // restart the animation
       h2.classList.add(ENTER_CLASS);
     }
+    this.patchImage(section, slide);
     const ul = section.querySelector('ul');
     if (!ul) return;
     const items = Array.from(ul.children);
@@ -130,5 +158,17 @@ export class DeckView {
       else ul.append(fresh);
     });
     for (const extra of items.slice(slide.bullets.length)) extra.remove();
+  }
+
+  /** Adds the slide's picture once (a slide never swaps its picture). */
+  private patchImage(section: HTMLElement, slide: Slide): void {
+    const body = section.querySelector('.slide-body');
+    if (!slide.image || !body || body.querySelector('.slide-figure')) return;
+    const figure = makeFigure(slide.image, (ready) => {
+      section.classList.add('has-image');
+      ready.classList.add(ENTER_CLASS);
+      this.reveal?.layout(); // the slide is two columns now
+    });
+    body.append(figure);
   }
 }

@@ -1,11 +1,14 @@
 // Connects a transcript source to the director and the deck view: ticks the
 // director on an interval (never overlapping, the director skips if busy)
-// and renders every deck change. Platform glue only; the logic is in core.
+// and renders every deck change. With an image service it also runs the
+// illustrator, which puts stock pictures on slides beside the director.
+// Platform glue only; the logic is in core.
 
 import type { DebugLogger } from '../core/debug.ts';
 import { Director } from '../core/director.ts';
+import { Illustrator } from '../core/illustrator.ts';
 import type { Lang } from '../core/language.ts';
-import type { LlmProvider, TranscriptSegment } from '../core/providers.ts';
+import type { ImageSearchProvider, LlmProvider, TranscriptSegment } from '../core/providers.ts';
 import { TranscriptBuffer } from '../core/transcript.ts';
 import type { DeckView } from './deck-view.ts';
 
@@ -16,6 +19,8 @@ export type SessionStatus =
 
 export interface SessionOptions {
   llm: LlmProvider;
+  /** Stock pictures for slides with 3+ bullets; null = none. */
+  images: ImageSearchProvider | null;
   view: DeckView;
   logger: DebugLogger;
   intervalMs: number;
@@ -26,6 +31,7 @@ export interface SessionOptions {
 export class Session {
   readonly transcript = new TranscriptBuffer();
   readonly director: Director;
+  private readonly illustrator: Illustrator | null;
   private readonly options: SessionOptions;
   private timer: ReturnType<typeof setInterval> | null = null;
 
@@ -38,7 +44,19 @@ export class Session {
       logger: options.logger,
       options: { timeoutMs: Math.max(15_000, options.intervalMs * 3), language: options.language },
     });
-    this.director.onDeckChange((deck) => options.view.render(deck));
+    this.illustrator = options.images
+      ? new Illustrator({
+          llm: options.llm,
+          images: options.images,
+          logger: options.logger,
+          clock: () => Date.now(),
+          onImage: (slideId, image) => this.director.setImage(slideId, image),
+        })
+      : null;
+    this.director.onDeckChange((deck) => {
+      options.view.render(deck);
+      void this.illustrator?.consider(deck);
+    });
   }
 
   start(): void {
@@ -56,6 +74,7 @@ export class Session {
   end(): void {
     this.stop();
     this.director.close();
+    this.illustrator?.close();
   }
 
   /** Previous / next slide, by the speaker. */

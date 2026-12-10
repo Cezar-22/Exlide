@@ -1,3 +1,4 @@
+import { createImageProvider } from './adapters/images/index.ts';
 import { createLlmProvider } from './adapters/llm/index.ts';
 import { createSttProvider } from './adapters/stt/index.ts';
 import { isSttErrorCode } from './adapters/stt/webspeech.ts';
@@ -77,6 +78,7 @@ function startSession(config: AppConfig, view: DeckView, t: Strings): Session | 
   try {
     const session = new Session({
       llm: createLlmProvider(config),
+      images: createImageProvider(config),
       view,
       logger: debug,
       intervalMs: config.directorIntervalMs,
@@ -141,7 +143,7 @@ function mountEnd(session: Session, t: Strings, mic: MicControl | null, caption:
       controls.setEnded();
       setStatus(t.ended);
     }
-    dialog.open(t, session.director.deck.slides.length, () => printDeck(session.director.deck));
+    dialog.open(t, session.director.deck.slides.length, () => void printDeck(session.director.deck));
   });
 }
 
