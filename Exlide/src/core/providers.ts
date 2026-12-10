@@ -44,3 +44,24 @@ export interface LlmProvider {
   /** Optional: load the model ahead of the first real call (local models take seconds to load). */
   warmUp?(): Promise<void>;
 }
+
+/** One search result from a stock-image service. All fields are untrusted. */
+export interface ImageCandidate {
+  /** Picture to show (a service thumbnail is fine: slides show it at about 500 px). */
+  url: string;
+  title: string;
+  tags: readonly string[];
+  creator: string;
+  /** e.g. "CC BY 2.0" or "CC0". */
+  license: string;
+  /** Page of the original. */
+  sourceUrl: string;
+  width: number | null;
+  height: number | null;
+}
+
+export interface ImageSearchProvider {
+  readonly name: string;
+  /** Results in the service's relevance order. Throws on transport errors. */
+  search(query: string): Promise<ImageCandidate[]>;
+}

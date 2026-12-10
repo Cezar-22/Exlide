@@ -13,7 +13,11 @@ export type DebugEvent =
   | 'op.held'
   | 'stt.state'
   | 'stt.error'
-  | 'llm.error';
+  | 'llm.error'
+  | 'image.query'
+  | 'image.none'
+  | 'image.chosen'
+  | 'image.error';
 
 export interface DebugLogger {
   enabled: boolean;
