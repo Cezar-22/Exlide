@@ -20,9 +20,10 @@ describe('readConfig', () => {
     expect(c).toMatchObject({ llmProvider: 'proxy', sttProvider: 'mock', directorIntervalMs: 4000 });
   });
 
-  it('pictures come from Openverse unless turned off', () => {
-    expect(readConfig({}).imageProvider).toBe('openverse');
+  it('pictures come from Wikimedia Commons unless set otherwise', () => {
+    expect(readConfig({}).imageProvider).toBe('wikimedia');
+    expect(readConfig({ IMAGE_PROVIDER: 'openverse' }).imageProvider).toBe('openverse');
     expect(readConfig({ IMAGE_PROVIDER: 'none' }).imageProvider).toBe('none');
-    expect(readConfig({ IMAGE_PROVIDER: 'google' }).imageProvider).toBe('openverse');
+    expect(readConfig({ IMAGE_PROVIDER: 'google' }).imageProvider).toBe('wikimedia');
   });
 });
