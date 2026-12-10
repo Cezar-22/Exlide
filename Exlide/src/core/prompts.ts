@@ -19,7 +19,10 @@ Rules:
 - Default to no_change. Change the deck only when the NEW WORDS add something worth showing. EARLIER text is already on the deck or was skipped on purpose.
 - Add a slide only when the topic has clearly moved on. Otherwise add a bullet to the current slide.
 - When updating, keep the existing bullets and append. Do not reword them.
-- At most ${LIMITS.maxBullets} bullets per slide. Bullets are short phrases of 3 to 8 words, not full sentences. Titles under 7 words.
+- At most ${LIMITS.maxBullets} bullets per slide. Titles under 7 words.
+- Each bullet is a note of at most ${LIMITS.shortBulletWords} words, never the speaker's whole sentence. Keep the key words and numbers, drop the rest.
+  Speaker: "so water boils at a hundred degrees at sea level, but up in the mountains it boils at a lower temperature" → bullet: "Water boils below 100 °C at altitude"
+  Speaker: "plants take sunlight, water and carbon dioxide, and what they make out of that is sugar and oxygen" → bullet: "Photosynthesis: light + water + CO₂ → sugar + O₂"
 - "room" is how many bullets a slide can still take. A slide with room 0 is full: for a new point, add a new slide with a different, more specific title. Never rewrite a full slide to make space.
 - Never reuse an existing slide title. Never repeat a bullet that is already on the deck.
 - Use remove_slide and reorder only when a STEERING note asks for it. Never delete a slide to make room.
