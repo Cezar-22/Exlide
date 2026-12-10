@@ -1,5 +1,7 @@
 /// <reference types="vitest/config" />
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { fileKeyStore, handleGroq } from './server/groq-proxy.ts';
 
 // Only these env vars reach client code. Anything else in .env (API keys in
 // particular) stays on the server side. Never add a *_KEY name here.
@@ -50,6 +52,54 @@ function inlineIntoHtml(): Plugin {
   };
 }
 
+/**
+ * The Groq key proxy (server/groq-proxy.ts) inside the dev and preview
+ * servers, so `npm run dev` works like the installed app. The key comes from
+ * Settings (saved to %LOCALAPPDATA%\Exlide\groq-key.txt) or GROQ_API_KEY in .env,
+ * and stays on the server side.
+ */
+function groqProxy(envKey: string | null): Plugin {
+  const store = fileKeyStore();
+  const header = (req: IncomingMessage, name: string) => {
+    const value = req.headers[name];
+    return typeof value === 'string' ? value : null;
+  };
+  const middleware = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    const path = (req.url ?? '').split('?')[0] ?? '';
+    if (!path.startsWith('/api/groq/')) {
+      next();
+      return;
+    }
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      void handleGroq(
+        {
+          method: req.method ?? 'GET',
+          path,
+          origin: header(req, 'origin'),
+          host: header(req, 'host'),
+          contentType: header(req, 'content-type'),
+          body: Buffer.concat(chunks).toString('utf8'),
+        },
+        { store, envKey, fetch },
+      ).then((reply) => {
+        if (reply === null) {
+          next();
+          return;
+        }
+        res.writeHead(reply.status, reply.headers);
+        res.end(reply.body);
+      });
+    });
+  };
+  return {
+    name: 'exlide-groq-proxy',
+    configureServer: (server) => void server.middlewares.use(middleware),
+    configurePreviewServer: (server) => void server.middlewares.use(middleware),
+  };
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -69,7 +119,7 @@ export default defineConfig(({ mode }) => {
       __EXLIDE_ENV__: JSON.stringify(publicEnv),
       __EXLIDE_VERSION__: JSON.stringify(process.env['npm_package_version'] ?? '0.1.0'),
     },
-    plugins: single ? [inlineIntoHtml()] : [],
+    plugins: single ? [inlineIntoHtml()] : [groqProxy(env['GROQ_API_KEY'] || null)],
     build: single
       ? { outDir: 'dist-single', cssCodeSplit: false, assetsInlineLimit: Number.MAX_SAFE_INTEGER, modulePreload: false }
       : {},
