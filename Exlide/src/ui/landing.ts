@@ -71,7 +71,7 @@ const MARKUP = `
         <span class="hint" data-text="speedHint"></span>
       </label>
       <label><span data-text="modelLabel"></span>
-        <input name="model" type="text" spellcheck="false" autocomplete="off" placeholder="llama3.1:8b" />
+        <input name="model" type="text" spellcheck="false" autocomplete="off" placeholder="qwen3:8b" />
         <span class="hint" data-text="modelHint"></span>
       </label>
       <div class="actions">

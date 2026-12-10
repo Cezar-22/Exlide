@@ -72,7 +72,7 @@ function printReport(fixture: string, r: ReplayReport): void {
     for (const bullet of slide.bullets) console.log(`      - ${bullet}`);
   }
   if (s.calls > 0 && s.errors === s.calls && r.provider.startsWith('ollama')) {
-    console.log('hint: is Ollama running? Install from https://ollama.com, then `ollama pull llama3.2:3b`.');
+    console.log('hint: is Ollama running? Install from https://ollama.com, then `ollama pull qwen3:8b`.');
   }
 }
 

@@ -9,7 +9,7 @@
 # Exlide is uninstalled (other apps may use them).
 param(
   [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\Exlide'),
-  [string]$Model = 'llama3.1:8b',
+  [string]$Model = 'qwen3:8b',
   [switch]$SkipOllama,
   [switch]$SkipModel,
   [switch]$NoPath,

@@ -137,7 +137,7 @@ Presentation controls (bottom bar, left to right):
 - **Steering input**, then **previous / slide counter / next**. The arrow keys and PageUp / PageDown (what presentation clickers send) also navigate, unless you're typing in the steering box. Going back counts as a change on screen, so the director leaves the slide alone for the 8 s dwell. New content still jumps to the slide it belongs to.
 - **PDF:** "Save as PDF" lays the deck out as one 16:9 page per slide (white page, green accents, logo and page number in the footer) and opens the browser's print window. Choose "Save as PDF" as the printer. The suggested file name is `Exlide - <first slide title> - <date>`. No PDF library is used.
 
-Beta installer (1.0.0-beta): `npm run installer` builds `Exlide-Setup-1.0.0-beta.exe`. It installs Exlide per-user (no admin), installs Ollama if missing, downloads `llama3.1:8b`, and adds the `exlide` command, Start menu and desktop shortcuts, and an uninstall entry. `exlide` starts Ollama and a tiny local web server, then opens Edge. Tested on the dev machine in a scratch folder (install, update over a running copy, uninstall). Not yet tested on a clean laptop.
+Beta installer (1.0.0-beta): `npm run installer` builds `Exlide-Setup-1.0.0-beta.exe`. It installs Exlide per-user (no admin), installs Ollama if missing, downloads `llama3.1:8b`, and adds the `exlide` command, Start menu and desktop shortcuts, and an uninstall entry. `exlide` starts Ollama and a tiny local web server, then opens Edge. Tested on the dev machine in a scratch folder (install, update over a running copy, uninstall). Not yet tested on a clean laptop. Since 2026-12-10 the installer default is `qwen3:8b` (thinking off): testers found `llama3.1:8b` too weak on an RTX 5050 laptop. The published 1.0.0-beta still installs `llama3.1:8b`.
 
 Still missing: speech input inside Tauri (step 4), live loop and proxy (step 5), Tauri packaging (step 6).
 
@@ -180,7 +180,7 @@ cd Exlide
 npm run installer        # writes Exlide/release/Exlide-Setup-<version>.exe
 ```
 
-The build uses IExpress, which ships with Windows, so nothing extra needs installing. The repo path must not contain spaces (an IExpress limit). The release settings (model `llama3.1:8b`, 6 s updates, debug log off) are fixed in `Exlide/installer/build.ps1`, so a developer `.env` can't leak into a release. Test an install without touching PATH or shortcuts: unpack with `Exlide-Setup-<version>.exe /Q /C /T:<folder>`, then run `powershell -ExecutionPolicy Bypass -File <folder>\install.ps1 -InstallDir <scratch> -NoPath -NoShortcuts -NoLaunch`. `install.ps1` also takes `-Model <name>`, `-SkipOllama` and `-SkipModel`.
+The build uses IExpress, which ships with Windows, so nothing extra needs installing. The repo path must not contain spaces (an IExpress limit). The release settings (model `qwen3:8b`, 6 s updates, debug log off) are fixed in `Exlide/installer/build.ps1`, so a developer `.env` can't leak into a release. Test an install without touching PATH or shortcuts: unpack with `Exlide-Setup-<version>.exe /Q /C /T:<folder>`, then run `powershell -ExecutionPolicy Bypass -File <folder>\install.ps1 -InstallDir <scratch> -NoPath -NoShortcuts -NoLaunch`. `install.ps1` also takes `-Model <name>`, `-SkipOllama` and `-SkipModel`.
 
 Tauri build: not set up yet (step 6).
 
@@ -235,13 +235,13 @@ Switch with `LLM_PROVIDER` / `LLM_MODEL` (and later `STT_PROVIDER`) in `Exlide/.
 
 | Order | Provider | Cost | Your text used for training? | Notes |
 |---|---|---|---|---|
-| 1 (default) | **Ollama**, local, model `llama3.2:3b` | free, unlimited | no, it never leaves the machine | JSON-schema `format` (constrained decoding). Needs a few GB of RAM. Try `qwen3:4b` too and compare with replay. Use `DIRECTOR_INTERVAL_MS=6000`-`8000`. |
+| 1 (default) | **Ollama**, local, model `qwen3:8b` with thinking off | free, unlimited | no, it never leaves the machine | JSON-schema `format` (constrained decoding). About 5.2 GB, fits an 8 GB GPU. Thinking is switched off in `Exlide/src/adapters/llm/ollama.ts` (`think: false`, only for models that report the thinking capability). `qwen3:4b` for weaker laptops. Use `DIRECTOR_INTERVAL_MS=6000`-`8000`. |
 | 2 | **Groq** free plan, `openai/gpt-oss-20b` | free, no card | no (Groq privacy page: no training, prompts not retained) | Strict `json_schema`. Docs show about 30 req/min and 1K req/day; your real free limits are in the Groq console. 1K/day is about 1-1.5 h of live talk at a 4-6 s tick. Goes through `server/` because it needs a key. |
 | 3 (paid, optional) | **Anthropic `claude-haiku-5-5`** | paid | no | Best quality. Wired up in step 5 with the proxy. Never Opus in the live loop. |
 
 Ruled out: Gemini free tier (Google no longer publishes the limits, reports say they were cut to about 20 req/day on some models, and outside the EEA/UK/CH free-tier data is used and human-reviewed), Cerebras (a 30-day $5 trial, not ongoing free), OpenRouter free models (about 50 req/day), Mistral free tier (requires opting in to training).
 
-Setting up Ollama: `winget install Ollama.Ollama` (or https://ollama.com), then `ollama pull llama3.1:8b` on a PC with a decent GPU (about 0.7 s per update on an RTX 4070 SUPER), or `ollama pull llama3.2:3b` on a weak laptop. Set `LLM_MODEL` in `Exlide/.env` to match. Ollama starts with Windows and runs in the tray. The browser dev server (localhost) is on Ollama's default CORS allow-list. The Tauri window on Windows (`http://tauri.localhost`) is not, so step 6 handles that.
+Setting up Ollama: `winget install Ollama.Ollama` (or https://ollama.com), then `ollama pull qwen3:8b` (about 5.2 GB; needs a GPU with 8 GB), or `ollama pull qwen3:4b` on a weaker laptop. Set `LLM_MODEL` in `Exlide/.env` to match. Ollama starts with Windows and runs in the tray. The browser dev server (localhost) is on Ollama's default CORS allow-list. The Tauri window on Windows (`http://tauri.localhost`) is not, so step 6 handles that.
 
 ### Mic troubleshooting
 

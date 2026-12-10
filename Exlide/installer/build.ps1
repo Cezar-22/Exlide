@@ -10,13 +10,13 @@ $release = Join-Path $app 'release'
 $stage = Join-Path $release 'stage'
 $target = Join-Path $release "Exlide-Setup-$version.exe"
 
-# 1. Web build. Release defaults: local Ollama with llama3.1:8b (fits an 8 GB
+# 1. Web build. Release defaults: local Ollama with qwen3:8b, thinking off (fits an 8 GB
 # laptop GPU such as the RTX 5050), "Normal" update speed, debug log off.
 # Process env vars take priority over .env in Vite, so a dev .env cannot leak in.
 $env:STT_PROVIDER = 'webspeech'
 $env:STT_LANG = 'en-US'
 $env:LLM_PROVIDER = 'ollama'
-$env:LLM_MODEL = 'llama3.1:8b'
+$env:LLM_MODEL = 'qwen3:8b'
 $env:OLLAMA_URL = 'http://127.0.0.1:11434'
 $env:DIRECTOR_INTERVAL_MS = '6000'
 $env:DEBUG = 'false'
