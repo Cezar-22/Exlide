@@ -162,7 +162,7 @@ Work through these in order. At the start of each session, read `logs.txt`, stat
 3. Director with a pasted transcript, no audio. Run the LLM provider research step here.
 4. Speech input and mic UI. Run the STT provider research step here, and test the Web Speech API inside Tauri.
 5. Live loop, stability rules, typed steering input, and the proxy for hosted providers.
-6. Tauri `.exe` packaging, and a final README pass. Until then, the beta ships as `installer/` (setup .exe that installs Ollama + model and serves the browser app on localhost:5174): Web Speech inside WebView2 is still unverified, so Edge stays the runtime.
+6. Tauri `.exe` packaging, and a final README pass. Until then, the beta ships as `installer/` (setup .exe that installs Ollama + model and serves the browser app on localhost:5174): Web Speech inside WebView2 is still unverified, and WebView2 is Edge, whose speech recognition testers found clearly worse than Chrome's. So the runtime is Chrome, found wherever it is installed (`installer/open-browser.ps1`), with Edge as fallback.
 
 Do not start a step before the previous one is verified, unless asked.
 

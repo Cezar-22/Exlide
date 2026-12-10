@@ -8,7 +8,7 @@ The app runs in a browser and, later, as a Windows `.exe` built with Tauri, from
 
 You teach, Exlide makes the slides. Nothing to prepare.
 
-**You need:** a Windows 10 or 11 laptop with an NVIDIA graphics card (an RTX 5050 or better is ideal), a microphone, and internet during the lesson (the browser turns your voice into text online).
+**You need:** a Windows 10 or 11 laptop with an NVIDIA graphics card (an RTX 5050 or better is ideal), a microphone, **Google Chrome** (free, [google.com/chrome](https://www.google.com/chrome/)), and internet during the lesson (the browser turns your voice into text online). Exlide also works in Edge, but in real lessons Chrome understood speech clearly better.
 
 **Install (only once)**
 1. Download **Exlide-Setup-1.0.0-beta.exe** from the [release page](https://github.com/Cezar-22/Exlide/releases/tag/v1.0.0-beta).
@@ -17,7 +17,7 @@ You teach, Exlide makes the slides. Nothing to prepare.
 
 **Start a lesson**
 1. Double-click **Exlide** on the desktop. (Or type `exlide` in a Command Prompt or PowerShell window.)
-2. Exlide opens in Edge. Press **Start** and allow the microphone.
+2. Exlide opens in Chrome (wherever Chrome is installed; Edge only if there is no Chrome). Press **Start** and allow the microphone. *Version 1.0.0-beta still opens Edge: copy the address `http://localhost:5174` into Chrome instead.*
 3. Teach normally. Your words appear at the bottom, and slides follow a few seconds later.
 
 **The buttons at the bottom**
@@ -44,7 +44,7 @@ You teach, Exlide makes the slides. Nothing to prepare.
 
 Tu predai, Exlide face slide-urile. Nu trebuie să pregătești nimic.
 
-**Ai nevoie de:** un laptop cu Windows 10 sau 11 și placă video NVIDIA (ideal RTX 5050 sau mai bună), un microfon și internet în timpul lecției (browserul transformă vocea în text online).
+**Ai nevoie de:** un laptop cu Windows 10 sau 11 și placă video NVIDIA (ideal RTX 5050 sau mai bună), un microfon, **Google Chrome** (gratuit, [google.com/chrome](https://www.google.com/chrome/)) și internet în timpul lecției (browserul transformă vocea în text online). Exlide merge și în Edge, dar la lecțiile de test Chrome a înțeles vorbirea mult mai bine.
 
 **Instalare (o singură dată)**
 1. Descarcă **Exlide-Setup-1.0.0-beta.exe** de pe [pagina versiunii](https://github.com/Cezar-22/Exlide/releases/tag/v1.0.0-beta).
@@ -53,7 +53,7 @@ Tu predai, Exlide face slide-urile. Nu trebuie să pregătești nimic.
 
 **Începe o lecție**
 1. Dă dublu-clic pe **Exlide** de pe desktop. (Sau scrie `exlide` într-o fereastră Command Prompt sau PowerShell.)
-2. Exlide se deschide în Edge. Apasă **Începe** și permite microfonul.
+2. Exlide se deschide în Chrome (oriunde ar fi instalat; în Edge doar dacă nu există Chrome). Apasă **Începe** și permite microfonul. *Versiunea 1.0.0-beta încă deschide Edge: copiază adresa `http://localhost:5174` în Chrome.*
 3. Predă normal. Cuvintele tale apar jos, iar slide-urile apar după câteva secunde.
 
 **Butoanele de jos:** microfon / pauză (oprește ascultarea pentru moment), pătrat / stop (încheie lecția, slide-urile rămân și le poți salva ca PDF), căsuța de text (scrii o instrucțiune scurtă și apeși Enter, de ex. „adaugă un slide cu un exercițiu”), `<` și `>` (slide-ul anterior și următor; merg și săgețile sau o telecomandă de prezentare).
@@ -141,7 +141,7 @@ Presentation controls (bottom bar, left to right):
 - **Steering input**, then **previous / slide counter / next**. The arrow keys and PageUp / PageDown (what presentation clickers send) also navigate, unless you're typing in the steering box. Going back counts as a change on screen, so the director leaves the slide alone for the 8 s dwell. New content still jumps to the slide it belongs to.
 - **PDF:** "Save as PDF" lays the deck out as one 16:9 page per slide (white page, green accents, logo and page number in the footer) and opens the browser's print window. Choose "Save as PDF" as the printer. The suggested file name is `Exlide - <first slide title> - <date>`. No PDF library is used.
 
-Beta installer (1.0.0-beta): `npm run installer` builds `Exlide-Setup-1.0.0-beta.exe`. It installs Exlide per-user (no admin), installs Ollama if missing, downloads `llama3.1:8b`, and adds the `exlide` command, Start menu and desktop shortcuts, and an uninstall entry. `exlide` starts Ollama and a tiny local web server, then opens Edge. Tested on the dev machine in a scratch folder (install, update over a running copy, uninstall). Not yet tested on a clean laptop. Since 2026-12-10 the installer default is `qwen3:8b` (thinking off): testers found `llama3.1:8b` too weak on an RTX 5050 laptop. The published 1.0.0-beta still installs `llama3.1:8b`.
+Beta installer (1.0.0-beta): `npm run installer` builds `Exlide-Setup-1.0.0-beta.exe`. It installs Exlide per-user (no admin), installs Ollama if missing, downloads `llama3.1:8b`, and adds the `exlide` command, Start menu and desktop shortcuts, and an uninstall entry. `exlide` starts Ollama and a tiny local web server, then opens the browser (Edge in 1.0.0-beta; Chrome first since 2026-12-10, see below). Tested on the dev machine in a scratch folder (install, update over a running copy, uninstall). Not yet tested on a clean laptop. Since 2026-12-10 the installer default is `qwen3:8b` (thinking off): testers found `llama3.1:8b` too weak on an RTX 5050 laptop. The published 1.0.0-beta still installs `llama3.1:8b`.
 
 Pictures on slides (2026-12-10):
 - Once a slide has at least 3 bullets, `Exlide/src/core/illustrator.ts` asks the model (JSON mode, thinking off, about 40 tokens) for a 2-4 word English search, or none for formulas, exercises, code, definitions, homework and summaries. English works for Romanian lessons too.
@@ -153,6 +153,11 @@ Short bullets and no overflow (2026-12-10):
 - `qwen3:8b` copied the speaker's sentences into bullets, which ran off the bottom of a slide with a picture. Three fixes: the prompt shows two spoken sentences next to the short bullet made from each; the validator rejects bullets over 12 words with a message asking for a note of at most 8 (one retry); and as the last guarantee a slide or PDF page that is still too full shrinks its text in steps until it fits.
 - `npm run replay` now reports bullet length. On the 7 fixtures, bullets over 8 words went from 48% to 15%, the average from 9.3 to 5.9 words, and none is over 12. Cost: some more retries, and 6 replies over 7 lessons fell back to no change.
 
+Chrome first (2026-12-10):
+- Testers found speech recognition clearly worse in Edge than in Chrome, so every launcher now opens Chrome: the installed `exlide` command, and the developer `exlide` (cmd and Git Bash). They share `Exlide/installer/open-browser.ps1`, which looks for Chrome where Windows registers it (App Paths, per-user and per-machine), in Program Files, Program Files (x86) and AppData\Local (per-user installs), Chrome's uninstall entry and the PATH, then Beta/Dev/Canary. No Chrome: Edge, then the default browser. `EXLIDE_BROWSER=<path to .exe>` overrides it. `open-browser.ps1 -Find` prints what it would use.
+- The installer says so when it finds no Chrome, with the download link. In the app, Start shows a tip in the caption bar when it runs in Edge (`Exlide/src/ui/browser.ts`); the first spoken words or any mic problem replace it.
+- Tested: the finder on this PC and on fake layouts (Chrome only in AppData, Edge only, nothing, bad override); a scratch install where `exlide` opened `http://localhost:5174/` in the chosen browser; both developer launchers; the tip in a separate headless Edge profile (shown) and Chrome (not shown).
+
 Still missing: speech input inside Tauri (step 4), live loop and proxy (step 5), Tauri packaging (step 6).
 
 ## Run
@@ -163,7 +168,7 @@ Requires Node.js 22.18+ (developed on 24.20).
 
 **Two `exlide` commands.** The installed app (from the setup .exe) has its own `exlide`, which serves the built app on http://localhost:5174. The developer `exlide` below runs the dev server from the source on port 5173. They can't clash on ports, but if both are on PATH, the one listed first wins.
 
-**Quick start (developer):** type `exlide` in any new terminal (cmd, PowerShell or Git Bash). It installs dependencies on the first run, starts the dev server and opens http://localhost:5173 in Edge. Stop it with Ctrl+C. The launchers are `Exlide/bin/exlide.cmd` and `Exlide/bin/exlide`, and `Exlide/bin` was added to the user PATH. On another machine, add that folder to PATH yourself. `EXLIDE_NO_BROWSER=1` skips opening the browser.
+**Quick start (developer):** type `exlide` in any new terminal (cmd, PowerShell or Git Bash). It installs dependencies on the first run, starts the dev server and opens http://localhost:5173 in Chrome (Edge if there is no Chrome). Stop it with Ctrl+C. The launchers are `Exlide/bin/exlide.cmd` and `Exlide/bin/exlide`, and `Exlide/bin` was added to the user PATH. On another machine, add that folder to PATH yourself. `EXLIDE_NO_BROWSER=1` skips opening the browser.
 
 Manual way:
 
@@ -234,7 +239,7 @@ Fixture format (`Exlide/src/core/fixture.ts`): `[mm:ss] spoken text`, `[mm:ss] >
 - How decks render and animate: `Exlide/src/ui/deck-view.ts`. Demo script: `Exlide/src/ui/demo.ts`.
 - Presentation buttons (logo, mic/pause, stop, previous/next, counter): `Exlide/src/ui/controls.ts`, wired in `Exlide/src/main.ts` (`mountMic`, `mountEnd`, `mountNavigation`, keyboard keys in `NAV_KEYS`). Navigation logic: `navigate` in `Exlide/src/core/reducer.ts`. End-of-lesson dialog: `Exlide/src/ui/end-dialog.ts`.
 - PDF export: page layout in the `@media print` block of `Exlide/src/ui/styles.css`, page building in `Exlide/src/ui/print-deck.ts`, file name in `Exlide/src/core/export.ts`.
-- Installer: `Exlide/installer/`. `install.ps1` (what setup does, its steps and default model), `exlide.ps1` (what the `exlide` command starts), `server.ps1` (local web server, port 5174), `uninstall.ps1`, `build.ps1` (release settings and packaging).
+- Installer: `Exlide/installer/`. `install.ps1` (what setup does, its steps and default model), `exlide.ps1` (what the `exlide` command starts), `open-browser.ps1` (which browser opens: Chrome first, also used by `Exlide/bin/exlide*`), `server.ps1` (local web server, port 5174), `uninstall.ps1`, `build.ps1` (release settings and packaging).
 - Single-file build: the `inlineIntoHtml` plugin in `Exlide/vite.config.ts`.
 - Director behavior: `Exlide/src/core/director.ts`, the prompt in `Exlide/src/core/prompts.ts`, stability thresholds in `DEFAULT_STABILITY` (`Exlide/src/core/stability.ts`), transcript window and token budget in `DEFAULT_DIRECTOR_OPTIONS` (`director.ts`). Check every change with `npm run replay`.
 - Add an LLM provider: implement `LlmProvider` in `Exlide/src/adapters/llm/` (no key needed) or `Exlide/server/llm/` (needs a key), then add it to `Exlide/src/adapters/llm/index.ts` and `makeProvider` in `Exlide/scripts/replay.ts`.
@@ -263,7 +268,7 @@ Setting up Ollama: `winget install Ollama.Ollama` (or https://ollama.com), then 
 
 Press Start (the mic turns on by itself), then say a full sentence. The words should appear in the dark caption bar at the bottom of the slide area within about a second. If they don't:
 
-1. **Use Chrome or Edge.** `exlide` opens Edge. Other browsers (Opera, Firefox) don't have working speech recognition.
+1. **Use Chrome.** `exlide` opens Chrome wherever it is installed. Edge works but recognized speech worse in real lessons (the app shows a tip when it runs in Edge). Other browsers (Opera, Firefox) don't have working speech recognition.
 2. **Allow the microphone** when the browser asks. If you clicked Block: click the icon at the left of the address bar, then Microphone → Allow, and reload.
 3. **Pick the mic in Windows.** Settings → System → Sound → Input: choose the mic and use "Test your microphone". For the Sennheiser HD 450BT choose **"Headset (LE-HD 450BT Hands-Free)"**. The status line shows which device Exlide is listening on.
 4. **Close other apps using the mic** (Teams, Discord, Zoom, OBS). They can hold on to a Bluetooth headset.
