@@ -31,6 +31,8 @@ You teach, Exlide makes the slides. Nothing to prepare.
 
 **Save the slides as a PDF:** press the square (stop), then **Save as PDF**. In the print window, choose **Save as PDF** as the printer and press Save.
 
+**Pictures** (new, not in 1.0.0-beta): once a slide has 3 or more points, Exlide may add a free picture from Wikimedia Commons beside them, with its author and licence written underneath. Only when it clearly fits the topic, so slides with formulas or exercises usually get none. A picture also goes into the PDF.
+
 **Teaching in Romanian:** on the start page, open **Settings**, set **Language / Limba** to Română and press Save.
 
 **If something goes wrong**
@@ -58,6 +60,8 @@ Tu predai, Exlide face slide-urile. Nu trebuie să pregătești nimic.
 
 **Salvare ca PDF:** apasă pătratul (stop), apoi **Salvează ca PDF**. În fereastra de imprimare alege „Salvare ca PDF” la imprimantă și apasă Salvare.
 
+**Imagini** (nou, nu există în 1.0.0-beta): când un slide are cel puțin 3 idei, Exlide poate pune lângă ele o imagine gratuită de pe Wikimedia Commons, cu autorul și licența scrise dedesubt. Doar când se potrivește clar cu subiectul, așa că slide-urile cu formule sau exerciții de obicei nu primesc. Imaginea apare și în PDF.
+
 **Limba română:** pe pagina de start deschide **Setări**, alege **Language / Limba**: Română și apasă Salvează.
 
 **Dezinstalare:** Setări Windows, Aplicații, Exlide, Dezinstalare.
@@ -71,7 +75,7 @@ Project/                 repo root
   README.md              this file
   Exlide/                the app (run every npm command in here)
     src/core/            platform-independent logic: deck, operations, director, transcript (no DOM / Tauri)
-    src/adapters/        speech-to-text (stt/) and LLM (llm/) providers
+    src/adapters/        speech-to-text (stt/), LLM (llm/) and stock-image (images/) providers
     src/ui/              control bar, steering input, deck component, PDF export, styles
     server/              small proxy for hosted providers that need API keys
     fixtures/            recorded transcripts for replay mode
@@ -138,6 +142,12 @@ Presentation controls (bottom bar, left to right):
 - **PDF:** "Save as PDF" lays the deck out as one 16:9 page per slide (white page, green accents, logo and page number in the footer) and opens the browser's print window. Choose "Save as PDF" as the printer. The suggested file name is `Exlide - <first slide title> - <date>`. No PDF library is used.
 
 Beta installer (1.0.0-beta): `npm run installer` builds `Exlide-Setup-1.0.0-beta.exe`. It installs Exlide per-user (no admin), installs Ollama if missing, downloads `llama3.1:8b`, and adds the `exlide` command, Start menu and desktop shortcuts, and an uninstall entry. `exlide` starts Ollama and a tiny local web server, then opens Edge. Tested on the dev machine in a scratch folder (install, update over a running copy, uninstall). Not yet tested on a clean laptop. Since 2026-12-10 the installer default is `qwen3:8b` (thinking off): testers found `llama3.1:8b` too weak on an RTX 5050 laptop. The published 1.0.0-beta still installs `llama3.1:8b`.
+
+Pictures on slides (2026-12-10):
+- Once a slide has at least 3 bullets, `Exlide/src/core/illustrator.ts` asks the model (JSON mode, thinking off, about 40 tokens) for a 2-4 word English search, or none for formulas, exercises, code, definitions, homework and summaries. English works for Romanian lessons too.
+- Exlide searches Wikimedia Commons and keeps a result only if its title and categories mention at least two of the search words, one of them in the title. Vague words don't count, school-unsafe titles and categories are filtered out, and a picture already on another slide is never reused. Then the model checks the best one or two titles with a yes/no; only a yes is placed.
+- One picture per slide, never swapped, and it doesn't restart the 8 s stability dwell. It shows beside the bullets once loaded (no jump, no broken icon), with "title by author, licence, via Wikimedia Commons" underneath, and it's in the PDF too. A failed search is tried again after 30 s; Stop ends it.
+- Checked in Chrome with `qwen3:8b` on 4 lessons: pictures on the solar roof, home battery, binary search and linear search slides. A wrong "gas mask, rocket" photo was rejected by the yes/no check; formula and homework slides got none.
 
 Still missing: speech input inside Tauri (step 4), live loop and proxy (step 5), Tauri packaging (step 6).
 
@@ -224,6 +234,7 @@ Fixture format (`Exlide/src/core/fixture.ts`): `[mm:ss] spoken text`, `[mm:ss] >
 - Director behavior: `Exlide/src/core/director.ts`, the prompt in `Exlide/src/core/prompts.ts`, stability thresholds in `DEFAULT_STABILITY` (`Exlide/src/core/stability.ts`), transcript window and token budget in `DEFAULT_DIRECTOR_OPTIONS` (`director.ts`). Check every change with `npm run replay`.
 - Add an LLM provider: implement `LlmProvider` in `Exlide/src/adapters/llm/` (no key needed) or `Exlide/server/llm/` (needs a key), then add it to `Exlide/src/adapters/llm/index.ts` and `makeProvider` in `Exlide/scripts/replay.ts`.
 - Add a fixture: drop a `.txt` into `Exlide/fixtures/`. Replay and the tests pick it up automatically.
+- Pictures on slides: when and how a picture is chosen (3-bullet rule, prompts, relevance and school filters, the model's yes/no check) in `Exlide/src/core/illustrator.ts`. Image services in `Exlide/src/adapters/images/` (implement `ImageSearchProvider` from `providers.ts` and add it to `index.ts`). On-screen layout: `.has-image` rules in `Exlide/src/ui/styles.css` and `makeFigure` in `Exlide/src/ui/deck-view.ts`. Turn pictures off with `IMAGE_PROVIDER=none`.
 
 `tsconfig.core.json` has no DOM or Node types, so any browser or Node API used in `src/core` fails typecheck. That is deliberate: it keeps the core portable.
 
@@ -254,6 +265,15 @@ Press Start (the mic turns on by itself), then say a full sentence. The words sh
 5. **Internet:** Chrome and Edge do speech recognition online. With no connection, the caption bar says so.
 6. **Accent or language:** recognition copes well with accents in English. If you teach in Romanian, set `STT_LANG=ro-RO` in `Exlide/.env` and restart `exlide`.
 7. Still nothing? Press F12 → Console and look for `[exlide] stt.state` lines. The event names (`audiostart`, `soundstart`, `speechstart`, `error:...`) show exactly how far the audio got.
+
+### Stock pictures (checked 2026-12-10)
+
+Switch with `IMAGE_PROVIDER` in `Exlide/.env`: `wikimedia` (default), `openverse` or `none`. Only the 2-4 search words leave the laptop, never the lesson text.
+
+| Service | Cost / key | Limits | Notes |
+|---|---|---|---|
+| **Wikimedia Commons** (default) | free, no key | none published for reads; one search (sometimes two) per slide | Freely licensed files, answered in 0.4-1.2 s in tests. CORS allows browser calls (`origin=*`). No safe-search switch, so Exlide filters titles and categories itself. 960 px thumbnails. The credit (author, licence) is shown under each picture. |
+| **Openverse** | free, no key | anonymous: 100 searches/min, 1000/day, 20000 thumbnails/day (from its response headers) | Searches Flickr, Commons and museums, has a `mature=false` filter. It was the first choice, but on 2026-12-10 it answered 504 after 8-19 s for most searches, so it's no longer the default. |
 
 ### Speech-to-text (researched 2026-10-14)
 

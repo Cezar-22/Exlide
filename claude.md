@@ -98,15 +98,16 @@ Do not report a task as done until both pass, and log the result. Do not silence
 3. **Slide director:** every few seconds, or when a sentence completes, send the buffer, the current deck state and any pending steering note to the `LlmProvider`. The model returns **only operations**, never a full deck, as `{"operations": [...]}` (an object wrapper, because providers' JSON-schema modes need an object at the top level; the parser also accepts a bare array): `add_slide`, `update_bullets`, `set_title`, `remove_slide`, `reorder`, `no_change`.
 4. **Operation validation:** every model output is validated against a typed schema before it touches the deck. Invalid operations are dropped and logged by the app's debug logger, never applied. Treat model output as untrusted input.
 5. **Renderer:** applies validated operations to the reveal.js deck with a short animation.
-6. **Shared core:** transcript buffer, director, operations and deck state live in a platform-independent module with **no DOM or Tauri imports**. Only the UI and the adapters are platform-specific.
+6. **Illustrator** (`src/core/illustrator.ts`): beside the director, never blocking it, puts one stock picture on a slide with 3+ bullets (default Wikimedia Commons via `ImageSearchProvider`, `IMAGE_PROVIDER`). The model only picks a search phrase or none, and says yes/no to the best result; the 3-bullet rule, relevance and school filters are code. Pictures never come from model operations and never restart the dwell.
+7. **Shared core:** transcript buffer, director, operations and deck state live in a platform-independent module with **no DOM or Tauri imports**. Only the UI and the adapters are platform-specific.
 
 Layout (the app lives in `Exlide/`; the repo root holds only claude.md, logs.txt, README.md, .gitignore):
 
 ```
 Exlide/
   src/
-    core/      # transcript, director, prompts, operations, schema, deck reducer, stability, replay (pure TS)
-    adapters/  # stt/ and llm/ providers, browser + Tauri implementations
+    core/      # transcript, director, illustrator, prompts, operations, schema, deck reducer, stability, replay (pure TS)
+    adapters/  # stt/, llm/ and images/ providers, browser + Tauri implementations
     ui/        # control bar, steering input, deck component, PDF export
   server/      # small proxy + keyed providers (Node only), only for hosted providers that use API keys
   scripts/     # replay CLI
