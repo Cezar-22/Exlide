@@ -95,6 +95,17 @@ export class TranscriptBuffer {
     return { earlier, latest };
   }
 
+  /** Final text spoken between two times (inclusive), at most `maxChars` from its end. */
+  textBetween(from: number, to: number, maxChars: number): string {
+    return tail(
+      this.finals
+        .filter((s) => s.at >= from && s.at <= to)
+        .map((s) => s.text)
+        .join(' '),
+      maxChars,
+    );
+  }
+
   clear(): void {
     this.finals = [];
     this.interimText = '';

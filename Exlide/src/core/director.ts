@@ -15,8 +15,8 @@ import {
   DIRECTOR_SYSTEM_PROMPT,
 } from './prompts.ts';
 import type { LlmProvider, LlmRequest } from './providers.ts';
-import { applyOperations, navigate, setImage } from './reducer.ts';
-import { parseModelOutput, validateOperations, type DroppedOperation } from './schema.ts';
+import { applyOperation, applyOperations, editSlide, navigate, setImage } from './reducer.ts';
+import { parseModelOutput, validateOperation, validateOperations, type DroppedOperation } from './schema.ts';
 import { applyStability, DEFAULT_STABILITY, dwellRemaining, type StabilityOptions } from './stability.ts';
 import type { TranscriptBuffer } from './transcript.ts';
 
@@ -70,6 +70,11 @@ export type TickOutcome =
 
 export interface DirectorDeps {
   llm: LlmProvider;
+  /**
+   * Optional stronger model for typed steering notes (the Groq assistant).
+   * If it fails or its budget says no, the note goes to `llm` instead.
+   */
+  steeringLlm?: LlmProvider | null;
   transcript: TranscriptBuffer;
   clock: () => number;
   logger: DebugLogger;
@@ -112,6 +117,7 @@ export class Director {
   private busy = false;
   private closed = false;
   private pendingSteering: string[] = [];
+  private closingSlideAdded = false;
   private lastTranscriptVersion: number;
   readonly stats: DirectorStats = emptyStats();
 
@@ -154,6 +160,46 @@ export class Director {
   /** A picture from the illustrator. Ignored once the session is closed: a stopped deck stays as it is. */
   setImage(slideId: string, image: SlideImage): void {
     if (!this.closed) this.publish(setImage(this.currentDeck, slideId, image));
+  }
+
+  /**
+   * The assistant's polished version of a slide. Applied only if the slide
+   * still reads exactly as `expected` (nothing changed it meanwhile), is not
+   * on screen (nothing rewrites itself in front of the class), and the new
+   * content passes the same validation as model operations. Not after close().
+   */
+  editSlide(
+    slideId: string,
+    expected: { title: string; bullets: readonly string[] },
+    next: { title: string; bullets: readonly string[] },
+  ): string | null {
+    if (this.closed) return 'session ended';
+    const slide = this.currentDeck.slides.find((s) => s.id === slideId);
+    if (!slide) return 'slide is gone';
+    if (slide.title !== expected.title || slide.bullets.join('\n') !== expected.bullets.join('\n')) {
+      return 'slide changed meanwhile';
+    }
+    if (this.currentDeck.currentId === slideId) return 'slide is on screen';
+    const bullets = validateOperation({ op: 'update_bullets', slide: slideId, bullets: next.bullets }, this.currentDeck);
+    if (!bullets.ok) return bullets.error;
+    const title = validateOperation({ op: 'set_title', slide: slideId, title: next.title }, this.currentDeck);
+    if (!title.ok) return title.error;
+    if (bullets.value.op !== 'update_bullets' || title.value.op !== 'set_title') return 'unexpected operation';
+    this.publish(editSlide(this.currentDeck, slideId, title.value.title, bullets.value.bullets));
+    return null;
+  }
+
+  /** One closing slide (the assistant's lesson summary), allowed once after close(). Shown at the end. */
+  addClosingSlide(title: string, bullets: readonly string[]): string | null {
+    if (!this.closed) return 'session still running';
+    if (this.closingSlideAdded) return 'already added';
+    const last = this.currentDeck.slides.at(-1);
+    const raw = { op: 'add_slide', title, bullets, ...(last ? { after: last.id } : {}) };
+    const checked = validateOperation(raw, this.currentDeck);
+    if (!checked.ok) return checked.error;
+    this.closingSlideAdded = true;
+    this.publish(applyOperation(this.currentDeck, checked.value, this.deps.clock()));
+    return null;
   }
 
   /** Milliseconds until the stability rule lets the director change the deck. */
@@ -221,11 +267,32 @@ export class Director {
       language: this.options.language,
     });
 
-    let attempt = await this.attempt(userPrompt, deckAtCall);
+    // Typed notes go to the stronger assistant model when there is one; the local model covers for it.
+    let llm = this.deps.llm;
+    let attempt: Attempt;
+    const helper = steering !== null ? this.deps.steeringLlm : null;
+    if (helper) {
+      try {
+        attempt = await this.attempt(userPrompt, deckAtCall, helper);
+        llm = helper;
+      } catch (error) {
+        logger.log('assistant.skip', { for: 'steering', reason: error instanceof Error ? error.message : String(error) });
+        attempt = await this.attempt(userPrompt, deckAtCall, llm);
+      }
+    } else {
+      attempt = await this.attempt(userPrompt, deckAtCall, llm);
+    }
     if (attempt.failure !== null) {
       this.stats.retries += 1;
       logger.log('director.retry', { error: attempt.failure, raw: attempt.raw });
-      attempt = await this.attempt(buildRetryUserPrompt(userPrompt, attempt.raw, attempt.failure), deckAtCall);
+      const retryPrompt = buildRetryUserPrompt(userPrompt, attempt.raw, attempt.failure);
+      try {
+        attempt = await this.attempt(retryPrompt, deckAtCall, llm);
+      } catch (error) {
+        if (llm === this.deps.llm) throw error;
+        logger.log('assistant.skip', { for: 'steering retry', reason: error instanceof Error ? error.message : String(error) });
+        attempt = await this.attempt(retryPrompt, deckAtCall, this.deps.llm);
+      }
       if (attempt.failure !== null) {
         this.stats.fallbacks += 1;
         logger.log('director.fallback', { error: attempt.failure, raw: attempt.raw });
@@ -262,8 +329,8 @@ export class Director {
     for (const listener of this.listeners) listener(next);
   }
 
-  private async attempt(userPrompt: string, deck: DeckState): Promise<Attempt> {
-    const { llm, logger } = this.deps;
+  private async attempt(userPrompt: string, deck: DeckState, llm: LlmProvider): Promise<Attempt> {
+    const { logger } = this.deps;
     const request: LlmRequest = {
       system: DIRECTOR_SYSTEM_PROMPT,
       user: userPrompt,

@@ -17,7 +17,11 @@ export type DebugEvent =
   | 'image.query'
   | 'image.none'
   | 'image.chosen'
-  | 'image.error';
+  | 'image.error'
+  | 'assistant.request'
+  | 'assistant.applied'
+  | 'assistant.skip'
+  | 'assistant.error';
 
 export interface DebugLogger {
   enabled: boolean;

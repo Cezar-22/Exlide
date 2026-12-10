@@ -88,6 +88,17 @@ export function setImage(deck: DeckState, slideId: string, image: SlideImage): D
 }
 
 /**
+ * Replaces a slide's title and bullets without showing it or restarting the
+ * stability dwell (the Groq assistant polishing a slide the class has left).
+ * Expects content that already passed validation. The picture stays.
+ */
+export function editSlide(deck: DeckState, slideId: string, title: string, bullets: readonly string[]): DeckState {
+  const slide = findSlide(deck, slideId);
+  if (!slide || (slide.title === title && sameList(slide.bullets, bullets))) return deck;
+  return { ...deck, slides: replaceSlide(deck, { ...slide, title, bullets: [...bullets] }), version: deck.version + 1 };
+}
+
+/**
  * Speaker navigation (previous / next): shows the slide `delta` places away,
  * clamped to the deck. Content is untouched. It counts as a change on screen,
  * so the stability dwell restarts and the director leaves the slide alone.
