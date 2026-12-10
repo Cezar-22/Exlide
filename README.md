@@ -149,6 +149,10 @@ Pictures on slides (2026-12-10):
 - One picture per slide, never swapped, and it doesn't restart the 8 s stability dwell. It shows beside the bullets once loaded (no jump, no broken icon), with "title by author, licence, via Wikimedia Commons" underneath, and it's in the PDF too. A failed search is tried again after 30 s; Stop ends it.
 - Checked in Chrome with `qwen3:8b` on 4 lessons: pictures on the solar roof, home battery, binary search and linear search slides. A wrong "gas mask, rocket" photo was rejected by the yes/no check; formula and homework slides got none.
 
+Short bullets and no overflow (2026-12-10):
+- `qwen3:8b` copied the speaker's sentences into bullets, which ran off the bottom of a slide with a picture. Three fixes: the prompt shows two spoken sentences next to the short bullet made from each; the validator rejects bullets over 12 words with a message asking for a note of at most 8 (one retry); and as the last guarantee a slide or PDF page that is still too full shrinks its text in steps until it fits.
+- `npm run replay` now reports bullet length. On the 7 fixtures, bullets over 8 words went from 48% to 15%, the average from 9.3 to 5.9 words, and none is over 12. Cost: some more retries, and 6 replies over 7 lessons fell back to no change.
+
 Still missing: speech input inside Tauri (step 4), live loop and proxy (step 5), Tauri packaging (step 6).
 
 ## Run
@@ -220,7 +224,8 @@ Fixture format (`Exlide/src/core/fixture.ts`): `[mm:ss] spoken text`, `[mm:ss] >
 
 - Provider interfaces: `Exlide/src/core/providers.ts`.
 - Add or change an operation: the type in `Exlide/src/core/operations.ts`, then its validation in `schema.ts` and its effect in `reducer.ts`. TypeScript's exhaustive switches point to every place that needs updating.
-- Slide limits (bullets, lengths): `LIMITS` in `Exlide/src/core/deck.ts`.
+- Slide limits (bullets, lengths): `LIMITS` in `Exlide/src/core/deck.ts`. `shortBulletWords` (8) is what the prompt asks for, `maxBulletWords` (12) is where the validator rejects a bullet.
+- Text that doesn't fit a slide shrinks (down to 60%): `Exlide/src/ui/fit.ts`, called from `deck-view.ts` (screen) and `print-deck.ts` (PDF).
 - Which env vars the browser can see: `PUBLIC_ENV` in `Exlide/vite.config.ts`. Never add a key there.
 - App config defaults: `Exlide/src/config.ts`.
 - Add a language: add it to `LANGUAGE_OPTIONS` in `Exlide/src/core/language.ts`, a full `Strings` entry in `Exlide/src/i18n.ts`, a `LANGUAGE_RULES` entry in `Exlide/src/core/prompts.ts`, and a fixture with `# lang:` to test it.
