@@ -4,11 +4,15 @@ import { silentLogger } from '../src/core/debug.ts';
 import { emptyDeck, type DeckState, type SlideImage } from '../src/core/deck.ts';
 import {
   creditLine,
+  IMAGE_CHECK_SCHEMA,
   IMAGE_QUERY_SCHEMA,
   Illustrator,
+  isSchoolSafe,
+  parseFits,
   parseImageQuery,
   pickImage,
   relevance,
+  searchPhrases,
 } from '../src/core/illustrator.ts';
 import type { ImageCandidate, ImageSearchProvider } from '../src/core/providers.ts';
 import { applyOperations } from '../src/core/reducer.ts';
@@ -72,17 +76,29 @@ describe('parseImageQuery', () => {
 });
 
 describe('pickImage', () => {
-  it('needs two matching words, accepts run-together tags and prefers landscape', () => {
+  it('needs two matching words, one of them in the title; accepts run-together tags', () => {
     const query = 'solar panels roof';
     const offTopic = photo('Car battery', ['battery']);
     const oneWord = photo('Roof tiles', ['roof']);
-    const tagged = photo('IMG_2041', ['solarpanels', 'roof'], { width: 500, height: 700 });
+    const tagsOnly = photo('IMG_2041', ['solarpanels', 'roof']);
+    const tagged = photo('Rooftop in Cluj', ['solarpanels'], { width: 500, height: 700 });
+    expect(relevance(query, tagsOnly)).toBe(3);
+    expect(pickImage(query, [offTopic, oneWord, tagsOnly])).toBeNull();
+    expect(pickImage(query, [offTopic, oneWord, tagsOnly, tagged])).toBe(tagged);
+  });
+
+  it('prefers more words in the title, then landscape', () => {
+    const query = 'solar panels roof';
     const wide = photo('Solar panel on a roof', ['house']);
-    expect(relevance(query, tagged)).toBe(3);
-    expect(pickImage(query, [offTopic, oneWord])).toBeNull();
-    expect(pickImage(query, [offTopic, oneWord, tagged])).toBe(tagged);
-    expect(pickImage(query, [tagged, wide])).toBe(wide); // same 3 words, landscape wins the tie
-    expect(pickImage(query, [wide, photo('Solar roof panels', [], { width: 600, height: 800 })])).toBe(wide);
+    const tall = photo('Solar roof panels', [], { width: 600, height: 800 });
+    expect(pickImage(query, [photo('Rooftop in Cluj', ['solarpanels']), wide])).toBe(wide);
+    expect(pickImage(query, [tall, wide])).toBe(wide);
+  });
+
+  it('vague searches and category-only matches get no picture', () => {
+    expect(pickImage('objects in motion', [photo('Motion detector with LED spotlight', ['Objects'])])).toBeNull();
+    expect(pickImage('right triangle sides', [photo('FS RQ dia', ['Right triangles'])])).toBeNull();
+    expect(pickImage('right triangle sides', [photo('Right triangle', ['Triangles'])])?.title).toBe('Right triangle');
   });
 
   it('skips non-https and tiny pictures', () => {
@@ -92,8 +108,44 @@ describe('pickImage', () => {
     expect(pickImage(query, [photo('Apple tree', [], { width: 120 })])).toBeNull();
   });
 
+  it('never repeats a picture that is already on another slide', () => {
+    const first = photo('Home battery storage');
+    const second = photo('Battery storage at home');
+    expect(pickImage('home battery storage', [first, second], new Set([first.url]))).toBe(second);
+  });
+
   it('a one-word phrase needs one match', () => {
     expect(pickImage('volcano', [photo('Volcano at night')])?.title).toBe('Volcano at night');
+  });
+});
+
+describe('parseFits', () => {
+  it('only a clear yes counts', () => {
+    expect(parseFits('{"fits":true}')).toBe(true);
+    expect(parseFits('{ "fits" : false }')).toBe(false);
+    expect(parseFits('yes')).toBe(false);
+  });
+});
+
+describe('searchPhrases', () => {
+  it('drops filler and vague words, then tries the first two words', () => {
+    expect(searchPhrases('rocket gas exhaust')).toEqual(['rocket gas exhaust', 'rocket gas']);
+    expect(searchPhrases('binary search process')).toEqual(['binary search']);
+    expect(searchPhrases('volcano')).toEqual(['volcano']);
+    // Mostly vague: one clear word left, so no search at all.
+    expect(searchPhrases('objects in motion')).toEqual([]);
+    expect(searchPhrases('inverter function and types')).toEqual([]);
+    expect(searchPhrases('the of')).toEqual([]);
+  });
+});
+
+describe('school filter', () => {
+  it('drops pictures whose title or tags are not for a classroom, whatever the service', () => {
+    const query = 'beach summer';
+    expect(isSchoolSafe(photo('Beach in summer', ['Sand']))).toBe(true);
+    expect(isSchoolSafe(photo('Essex coast', ['Sussex beaches']))).toBe(true); // "sex" only at a word start
+    expect(isSchoolSafe(photo('Beach in summer', ['Nude beaches']))).toBe(false);
+    expect(pickImage(query, [photo('Naked beach summer'), photo('Summer beach, Nudity')])).toBeNull();
   });
 });
 
@@ -107,13 +159,15 @@ describe('creditLine', () => {
 describe('Illustrator', () => {
   it('waits for 3 bullets, then places one relevant picture with the model asked in JSON mode', async () => {
     const images = fakeImages([photo('Solar panels on a roof', ['solar', 'roof'])]);
-    const { llm, placed, illustrator } = setup(['{"query":"solar panels roof"}'], images);
+    const { llm, placed, illustrator } = setup(['{"query":"solar panels roof"}', '{"fits":true}'], images);
     await illustrator.consider(deckWith([{ title: 'Solar panels', bullets: ['a', 'b'] }]));
     expect(llm.requests).toHaveLength(0);
 
     await illustrator.consider(deckWith([SOLAR]));
     expect(llm.requests[0]?.jsonSchema).toBe(IMAGE_QUERY_SCHEMA);
     expect(llm.requests[0]?.user).toContain('"title":"Solar panels"');
+    expect(llm.requests[1]?.jsonSchema).toBe(IMAGE_CHECK_SCHEMA);
+    expect(llm.requests[1]?.user).toContain('PICTURE: "Solar panels on a roof"');
     expect(images.queries).toEqual(['solar panels roof']);
     expect(placed).toEqual([
       {
@@ -135,7 +189,25 @@ describe('Illustrator', () => {
     await illustrator.consider(deck);
     await illustrator.consider(deck);
     expect(llm.requests).toHaveLength(2); // one try per slide
-    expect(images.queries).toEqual(['solar panels roof']);
+    expect(images.queries).toEqual(['solar panels roof', 'solar panels']); // full phrase, then the first two words
+    expect(placed).toHaveLength(0);
+  });
+
+  it('the model can say no to the best result; then the next one is checked', async () => {
+    const first = photo('Gas mask, rocket', ['rocket']);
+    const second = photo('Rocket launch exhaust gas');
+    const images = fakeImages([first, second]);
+    const { llm, placed, illustrator } = setup(['{"query":"rocket gas"}', '{"fits":false}', '{"fits":true}'], images);
+    await illustrator.consider(deckWith([SOLAR]));
+    expect(llm.requests).toHaveLength(3);
+    expect(placed.map((p) => p.image.alt)).toEqual(['Rocket launch exhaust gas']);
+  });
+
+  it('two noes mean no picture', async () => {
+    const images = fakeImages([photo('Rocket gas one'), photo('Rocket gas two'), photo('Rocket gas three')]);
+    const { llm, placed, illustrator } = setup(['{"query":"rocket gas"}', '{"fits":false}', 'garbled'], images);
+    await illustrator.consider(deckWith([SOLAR]));
+    expect(llm.requests).toHaveLength(3); // at most two checks per search
     expect(placed).toHaveLength(0);
   });
 
