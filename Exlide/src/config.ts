@@ -3,6 +3,7 @@
 
 export type SttProviderName = 'webspeech' | 'mock';
 export type LlmProviderName = 'ollama' | 'proxy' | 'mock';
+export type ImageProviderName = 'openverse' | 'none';
 
 export interface AppConfig {
   sttProvider: SttProviderName;
@@ -13,11 +14,14 @@ export interface AppConfig {
   ollamaUrl: string;
   proxyUrl: string;
   directorIntervalMs: number;
+  /** Stock pictures on slides with 3+ bullets; 'none' turns them off. */
+  imageProvider: ImageProviderName;
   debug: boolean;
 }
 
 const STT_NAMES: readonly SttProviderName[] = ['webspeech', 'mock'];
 const LLM_NAMES: readonly LlmProviderName[] = ['ollama', 'proxy', 'mock'];
+const IMAGE_NAMES: readonly ImageProviderName[] = ['openverse', 'none'];
 
 function pick<T extends string>(value: string | undefined, allowed: readonly T[], fallback: T): T {
   return allowed.find((name) => name === value) ?? fallback;
@@ -37,6 +41,7 @@ export function readConfig(env: Readonly<Record<string, string>>): AppConfig {
     ollamaUrl: env['OLLAMA_URL'] ?? 'http://127.0.0.1:11434',
     proxyUrl: env['PROXY_URL'] ?? 'http://127.0.0.1:8787',
     directorIntervalMs: positiveInt(env['DIRECTOR_INTERVAL_MS'], 6000),
+    imageProvider: pick(env['IMAGE_PROVIDER'], IMAGE_NAMES, 'openverse'),
     debug: env['DEBUG'] !== 'false',
   };
 }

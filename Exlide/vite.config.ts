@@ -11,6 +11,7 @@ const PUBLIC_ENV = [
   'OLLAMA_URL',
   'PROXY_URL',
   'DIRECTOR_INTERVAL_MS',
+  'IMAGE_PROVIDER',
   'DEBUG',
 ] as const;
 

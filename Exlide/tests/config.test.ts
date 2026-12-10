@@ -19,4 +19,10 @@ describe('readConfig', () => {
     const c = readConfig({ LLM_PROVIDER: 'proxy', STT_PROVIDER: 'mock', DIRECTOR_INTERVAL_MS: '4000' });
     expect(c).toMatchObject({ llmProvider: 'proxy', sttProvider: 'mock', directorIntervalMs: 4000 });
   });
+
+  it('pictures come from Openverse unless turned off', () => {
+    expect(readConfig({}).imageProvider).toBe('openverse');
+    expect(readConfig({ IMAGE_PROVIDER: 'none' }).imageProvider).toBe('none');
+    expect(readConfig({ IMAGE_PROVIDER: 'google' }).imageProvider).toBe('openverse');
+  });
 });
