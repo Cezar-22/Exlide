@@ -21,6 +21,11 @@ foreach ($link in @(
 }
 Remove-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Exlide' -Recurse -ErrorAction SilentlyContinue
 
+# The Groq key saved from Settings (by server.ps1). Only that file: nothing else of the user's.
+Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'Exlide\groq-key.txt') -ErrorAction SilentlyContinue
+$keyDir = Join-Path $env:LOCALAPPDATA 'Exlide'
+if ((Test-Path -LiteralPath $keyDir) -and -not (Get-ChildItem -LiteralPath $keyDir -Force)) { Remove-Item -LiteralPath $keyDir }
+
 # This script lives in the folder it deletes, so the folder goes after it exits.
 Start-Process -FilePath 'cmd.exe' -WindowStyle Hidden -ArgumentList "/c timeout /t 2 >nul & rmdir /s /q `"$dir`""
 Write-Host 'Exlide was removed. Ollama and the AI model stay installed (remove them in Settings > Apps if not needed).'
