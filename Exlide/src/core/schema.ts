@@ -1,7 +1,7 @@
 // Validation of untrusted model output. Nothing reaches the reducer without
 // passing through validateOperations().
 
-import { LIMITS, type DeckState } from './deck.ts';
+import { LIMITS, wordCount, type DeckState } from './deck.ts';
 import { OPERATION_NAMES, type Operation, type OperationName } from './operations.ts';
 import { applyOperation } from './reducer.ts';
 
@@ -57,6 +57,12 @@ function readBullets(fields: Fields): Result<string[]> {
     if (text === '') continue;
     if (text.length > LIMITS.maxBulletLength) {
       return fail(`a bullet is longer than ${LIMITS.maxBulletLength} characters`);
+    }
+    const words = wordCount(text);
+    if (words > LIMITS.maxBulletWords) {
+      return fail(
+        `the bullet "${text}" has ${words} words: rewrite it as a note of at most ${LIMITS.shortBulletWords} words, not the speaker's sentence`,
+      );
     }
     bullets.push(text);
   }

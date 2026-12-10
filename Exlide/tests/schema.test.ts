@@ -88,6 +88,20 @@ describe('validateOperation', () => {
   });
 });
 
+describe('bullet length in words', () => {
+  it('rejects a copied sentence with a message asking for a short note, and keeps symbols out of the count', () => {
+    const sentence = 'An object stays at rest, or keeps moving in a straight line at constant speed, unless a net force acts on it.';
+    const error = errorOf({ op: 'update_bullets', slide: 's1', bullets: ['hello', sentence] });
+    expect(error).toContain('has 22 words');
+    expect(error).toContain(`at most ${LIMITS.shortBulletWords} words`);
+    const twelve = 'one two three four five six seven eight nine ten eleven twelve';
+    expect(validateOperation({ op: 'update_bullets', slide: 's1', bullets: [twelve] }, deck).ok).toBe(true);
+    // A worked example full of symbols: 12 words, because "=", "→" and "·" do not count.
+    const formula = '2 kg pushed at 3 m/s² → F = m·a = 2 · 3 = 6 N';
+    expect(validateOperation({ op: 'update_bullets', slide: 's1', bullets: [formula] }, deck).ok).toBe(true);
+  });
+});
+
 describe('validateOperations', () => {
   it('keeps valid ops, drops invalid ones with the reason', () => {
     const report = validateOperations(

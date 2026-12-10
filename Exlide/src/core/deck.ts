@@ -43,6 +43,8 @@ export const LIMITS = {
   maxTitleLength: 80,
   /** What the prompt asks for: a bullet is a short phrase of at most this many words. */
   shortBulletWords: 8,
+  /** Longer than this is a copied sentence, not a note: the validator rejects it (one retry). */
+  maxBulletWords: 12,
 } as const;
 
 /** Words in a bullet; symbols such as "=", "→" or "+" don't count. */
