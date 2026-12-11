@@ -93,6 +93,14 @@ describe('GroqBudget', () => {
     expect(stale.view().requests).toBe(0);
   });
 
+  it('remembers the limits Groq reported, also on the next day', () => {
+    const { clock, budget } = setup(300);
+    budget.record(10, limits({ requestsPerDay: 1000, tokensPerMinute: 6000 }));
+    clock.now = Date.UTC(2026, 11, 11, 9);
+    const next = new GroqBudget({ dailyRequestCap: 300, now: () => clock.now, saved: budget.saved });
+    expect(next.view()).toMatchObject({ requests: 0, requestCap: 300, requestsPerDay: 1000, tokensPerMinute: 6000 });
+  });
+
   it('estimates tokens on the safe side', () => {
     expect(estimateTokens('x'.repeat(350))).toBe(100);
     expect(dayOf(NOON)).toBe('2026-12-10');

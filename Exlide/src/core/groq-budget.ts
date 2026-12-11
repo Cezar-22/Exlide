@@ -28,12 +28,18 @@ export class GroqBudgetError extends Error {
   }
 }
 
-/** What is stored between lessons (per browser). */
+/** Today's use. */
 export interface DailyUsage {
   /** UTC date, YYYY-MM-DD. */
   day: string;
   requests: number;
   tokens: number;
+}
+
+/** What is stored between lessons (per browser): today's use and the limits Groq last reported. */
+export interface SavedUsage extends DailyUsage {
+  requestsPerDay?: number;
+  tokensPerMinute?: number;
 }
 
 export interface BudgetView extends DailyUsage {
@@ -55,7 +61,7 @@ export interface GroqBudgetOptions {
   /** The teacher's own daily cap on Groq requests (Settings). */
   dailyRequestCap: number;
   now: () => number;
-  saved?: DailyUsage | null;
+  saved?: SavedUsage | null;
 }
 
 export class GroqBudget {
@@ -73,7 +79,10 @@ export class GroqBudget {
     this.cap = Math.max(0, Math.floor(options.dailyRequestCap));
     this.now = options.now;
     const today = dayOf(this.now());
-    this.usage = options.saved?.day === today ? { ...options.saved } : { day: today, requests: 0, tokens: 0 };
+    const saved = options.saved;
+    this.usage = saved?.day === today ? { day: today, requests: saved.requests, tokens: saved.tokens } : { day: today, requests: 0, tokens: 0 };
+    if (saved?.requestsPerDay !== undefined && saved.requestsPerDay > 0) this.requestsPerDay = saved.requestsPerDay;
+    if (saved?.tokensPerMinute !== undefined && saved.tokensPerMinute > 0) this.tokensPerMinute = saved.tokensPerMinute;
   }
 
   /** Why a call of about `tokens` tokens may not go out now, or null if it may. */
@@ -116,8 +125,8 @@ export class GroqBudget {
     this.keyRejected = true;
   }
 
-  get saved(): DailyUsage {
-    return { ...this.usage };
+  get saved(): SavedUsage {
+    return { ...this.usage, requestsPerDay: this.requestsPerDay, tokensPerMinute: this.tokensPerMinute };
   }
 
   view(): BudgetView {
