@@ -61,6 +61,9 @@ function inlineIntoHtml(): Plugin {
  */
 function groqProxy(envKey: string | null): Plugin {
   const store = fileKeyStore();
+  // EXLIDE_GROQ_URL is for testing against a local fake Groq only.
+  const testUrl = process.env['EXLIDE_GROQ_URL'] ?? '';
+  const upstream = /^http:\/\/127\.0\.0\.1:\d+(\/.*)?$/.test(testUrl) ? testUrl : undefined;
   const header = (req: IncomingMessage, name: string) => {
     const value = req.headers[name];
     return typeof value === 'string' ? value : null;
@@ -83,7 +86,7 @@ function groqProxy(envKey: string | null): Plugin {
           contentType: header(req, 'content-type'),
           body: Buffer.concat(chunks).toString('utf8'),
         },
-        { store, envKey, fetch },
+        { store, envKey, fetch, ...(upstream ? { upstream } : {}) },
       ).then((reply) => {
         if (reply === null) {
           next();
