@@ -35,6 +35,14 @@ You teach, Exlide makes the slides. Nothing to prepare.
 
 **Teaching in Romanian:** on the start page, open **Settings**, set **Language / Limba** to Română and press Save.
 
+**Groq assistant** (optional, free, new, not in 1.0.0-beta): a stronger online AI that helps the one on your laptop. When you move on from a slide, it tidies that slide using what you said (fixes misheard words and numbers, shortens long points). It also handles what you type in the text box and adds a summary slide when you press stop. The AI on your laptop still makes the slides, so the lesson goes on the same if Groq is slow, offline or out of free requests.
+1. Go to [console.groq.com](https://console.groq.com) and sign in with Google, GitHub or an email address. No card is needed.
+2. Open **API Keys**, press **Create API Key**, give it any name and copy the key (it starts with `gsk_`). Groq shows it only once.
+3. In Exlide, on the start page, open **Settings**, paste the key into **Groq API key** and press Save. Exlide checks the key with Groq first.
+4. Optional: **Groq assistant** chooses *On* (about 15-25 requests a lesson) or *Light* (typed notes and the summary only, about 5). **Groq requests per day** caps the use; Settings shows how much was used today. Exlide never uses more than 90% of Groq's daily free limit or half of its per-minute limit, so it never costs money.
+
+The key stays on your laptop, in a file only Exlide's local server reads (`%LOCALAPPDATA%\Exlide\groq-key.txt`); it is never put in the page. **Remove key** in Settings, or uninstalling Exlide, deletes it. What Groq receives: one slide and what you said while it was shown, a typed note, or the slide titles and points for the summary. Groq says it does not keep this by default (see [Providers](#slide-director-llm-researched-2026-10-14-full-notes-in-logstxt)).
+
 **If something goes wrong**
 - *Your words don't appear at the bottom:* make sure your microphone is the default one in Windows (Settings, System, Sound, Input) and close Teams, Zoom or Discord. More help: [Mic troubleshooting](#mic-troubleshooting).
 - *"The AI model is not running":* wait a minute after turning the laptop on, then open Exlide again.
@@ -63,6 +71,14 @@ Tu predai, Exlide face slide-urile. Nu trebuie să pregătești nimic.
 **Imagini** (nou, nu există în 1.0.0-beta): când un slide are cel puțin 3 idei, Exlide poate pune lângă ele o imagine gratuită de pe Wikimedia Commons, cu autorul și licența scrise dedesubt. Doar când se potrivește clar cu subiectul, așa că slide-urile cu formule sau exerciții de obicei nu primesc. Imaginea apare și în PDF.
 
 **Limba română:** pe pagina de start deschide **Setări**, alege **Language / Limba**: Română și apasă Salvează.
+
+**Asistentul Groq** (opțional, gratuit, nou, nu există în 1.0.0-beta): un AI online mai puternic care îl ajută pe cel de pe laptop. Când treci la alt slide, îl curăță pe cel terminat după ce ai spus (corectează cuvinte și numere auzite greșit, scurtează ideile lungi). Preia și ce scrii în căsuța de text și adaugă un slide de rezumat când apeși stop. Slide-urile le face tot AI-ul de pe laptop, deci lecția merge la fel dacă Groq e lent, fără internet sau fără cereri gratuite.
+1. Intră pe [console.groq.com](https://console.groq.com) și conectează-te cu Google, GitHub sau o adresă de email. Nu trebuie card.
+2. Deschide **API Keys**, apasă **Create API Key**, dă-i orice nume și copiază cheia (începe cu `gsk_`). Groq o arată o singură dată.
+3. În Exlide, pe pagina de start, deschide **Setări**, lipește cheia la **Cheie API Groq** și apasă Salvează. Exlide verifică întâi cheia la Groq.
+4. Opțional: **Asistent Groq** *Pornit* (cam 15-25 de cereri pe lecție) sau *Ușor* (doar notele scrise și rezumatul, cam 5). **Cereri Groq pe zi** limitează folosirea; Setările arată cât s-a folosit azi. Exlide nu folosește niciodată peste 90% din limita zilnică gratuită Groq sau peste jumătate din cea pe minut, deci nu costă nimic.
+
+Cheia rămâne pe laptop, într-un fișier citit doar de serverul local Exlide; nu ajunge niciodată în pagină. **Șterge cheia** din Setări sau dezinstalarea Exlide o șterg.
 
 **Dezinstalare:** Setări Windows, Aplicații, Exlide, Dezinstalare.
 
@@ -244,6 +260,7 @@ Fixture format (`Exlide/src/core/fixture.ts`): `[mm:ss] spoken text`, `[mm:ss] >
 - Director behavior: `Exlide/src/core/director.ts`, the prompt in `Exlide/src/core/prompts.ts`, stability thresholds in `DEFAULT_STABILITY` (`Exlide/src/core/stability.ts`), transcript window and token budget in `DEFAULT_DIRECTOR_OPTIONS` (`director.ts`). Check every change with `npm run replay`.
 - Add an LLM provider: implement `LlmProvider` in `Exlide/src/adapters/llm/` (no key needed) or `Exlide/server/llm/` (needs a key), then add it to `Exlide/src/adapters/llm/index.ts` and `makeProvider` in `Exlide/scripts/replay.ts`.
 - Add a fixture: drop a `.txt` into `Exlide/fixtures/`. Replay and the tests pick it up automatically.
+- Groq assistant (helps the local model; never the live director): what it does and its prompts in `Exlide/src/core/assistant.ts`; how a polished slide is applied (`editSlide`, `addClosingSlide`) and where typed notes go (`steeringLlm`) in `Exlide/src/core/director.ts`; the free-limit budget in `Exlide/src/core/groq-budget.ts` (`MINUTE_SHARE`, `DAY_SHARE`, `ASSUMED_LIMITS`); request format and limit headers in `Exlide/src/core/openai-chat.ts`; the browser provider in `Exlide/src/adapters/llm/groq.ts`; the key proxy in `Exlide/server/groq-proxy.ts` (dev, wired in `vite.config.ts`) and `Exlide/installer/server.ps1` (installed app), which must keep the same endpoints and rules; Settings fields in `Exlide/src/settings.ts` and `Exlide/src/ui/landing.ts`; wiring in `Exlide/src/ui/session.ts` and `createAssistant` in `Exlide/src/main.ts`.
 - Pictures on slides: when and how a picture is chosen (3-bullet rule, prompts, relevance and school filters, the model's yes/no check) in `Exlide/src/core/illustrator.ts`. Image services in `Exlide/src/adapters/images/` (implement `ImageSearchProvider` from `providers.ts` and add it to `index.ts`). On-screen layout: `.has-image` rules in `Exlide/src/ui/styles.css` and `makeFigure` in `Exlide/src/ui/deck-view.ts`. Turn pictures off with `IMAGE_PROVIDER=none`.
 
 `tsconfig.core.json` has no DOM or Node types, so any browser or Node API used in `src/core` fails typecheck. That is deliberate: it keeps the core portable.
@@ -257,8 +274,12 @@ Switch with `LLM_PROVIDER` / `LLM_MODEL` (and later `STT_PROVIDER`) in `Exlide/.
 | Order | Provider | Cost | Your text used for training? | Notes |
 |---|---|---|---|---|
 | 1 (default) | **Ollama**, local, model `qwen3:8b` with thinking off | free, unlimited | no, it never leaves the machine | JSON-schema `format` (constrained decoding). About 5.2 GB, fits an 8 GB GPU. Thinking is switched off in `Exlide/src/adapters/llm/ollama.ts` (`think: false`, only for models that report the thinking capability). `qwen3:4b` for weaker laptops. Use `DIRECTOR_INTERVAL_MS=6000`-`8000`. |
-| 2 | **Groq** free plan, `openai/gpt-oss-20b` | free, no card | no (Groq privacy page: no training, prompts not retained) | Strict `json_schema`. Docs show about 30 req/min and 1K req/day; your real free limits are in the Groq console. 1K/day is about 1-1.5 h of live talk at a 4-6 s tick. Goes through `server/` because it needs a key. |
+| 2 | **Groq** free plan, `openai/gpt-oss-120b`, as the **assistant** (see below), not the live director | free, no card | Groq's data page: inference requests are not retained by default (troubleshooting and abuse logs up to 30 days; Zero Data Retention can be switched on in Data Controls); it does not mention training | Strict `json_schema`, low reasoning effort. Checked 2026-12-10, see below. Needs a key, so it goes through the local key proxy. |
 | 3 (paid, optional) | **Anthropic `claude-haiku-5-5`** | paid | no | Best quality. Wired up in step 5 with the proxy. Never Opus in the live loop. |
+
+**Groq assistant (checked 2026-12-10).** Groq's rate-limit page lists, for `openai/gpt-oss-120b` (also `gpt-oss-20b` and `qwen/qwen3.8-27b`): 30 requests/min, 1,000 requests/day, 8,000 tokens/min, 200,000 tokens/day. A third-party page (citing an email from Groq) says the free plan drops to 10 requests/min and 100/day from 2026-12-14; Groq's own docs did not confirm it. So Exlide never hardcodes the limits: it reads them from Groq's reply headers (`x-ratelimit-*-requests` = per day, `x-ratelimit-*-tokens` = per minute, `retry-after` on a 429), and assumes 100/day until the first reply. It uses at most half of the per-minute tokens and 90% of the daily requests and tokens, or the teacher's own daily cap if lower. Every reply is validated like the director's; anything late, invalid or blocked is skipped and Qwen goes on alone. Without a key, or with the assistant off in Settings, nothing is sent to Groq. Sources: [rate limits](https://console.groq.com/docs/rate-limits), [your data](https://console.groq.com/docs/your-data), [structured outputs](https://console.groq.com/docs/structured-outputs), and the unconfirmed claim at [klymentiev.com/blog/groq-pricing](https://klymentiev.com/blog/groq-pricing).
+
+Why an assistant and not the director: the live director needs a call every 4-8 s (about 500-900 an hour), which the free limits cannot carry. Polishing finished slides, typed notes and one summary need about 15-25 calls a lesson, where the stronger model makes the most difference.
 
 Ruled out: Gemini free tier (Google no longer publishes the limits, reports say they were cut to about 20 req/day on some models, and outside the EEA/UK/CH free-tier data is used and human-reviewed), Cerebras (a 30-day $5 trial, not ongoing free), OpenRouter free models (about 50 req/day), Mistral free tier (requires opting in to training).
 
