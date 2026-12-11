@@ -5,8 +5,8 @@
 
 import logoUrl from '../assets/exlide-logo.png';
 import { langOf, LANGUAGE_OPTIONS } from '../core/language.ts';
-import { strings, type Strings } from '../i18n.ts';
-import { SPEEDS, type UserSettings } from '../settings.ts';
+import { strings, type GroqKeyState, type Strings } from '../i18n.ts';
+import { GROQ_DAILY_CHOICES, GROQ_MODES, SPEEDS, type UserSettings } from '../settings.ts';
 import './landing.css';
 
 // Lucide icons (ISC licence), inlined so the page needs no icon package.
@@ -30,11 +30,28 @@ type TextKey =
   | 'speedHint'
   | 'modelLabel'
   | 'modelHint'
+  | 'groqLabel'
+  | 'groqHint'
+  | 'groqLimitLabel'
+  | 'groqLimitHint'
+  | 'groqKeyLabel'
+  | 'groqForget'
   | 'cancel'
   | 'save';
 
+/** The Groq key lives on the local Exlide server; the page only asks about it. */
+export interface GroqSettingsAccess {
+  /** 'settings' | 'env' = a key is set; 'none'; null = no Exlide server. */
+  keyStatus(): Promise<'settings' | 'env' | 'none' | null>;
+  saveKey(key: string): Promise<'ok' | 'format' | 'rejected' | 'unreachable'>;
+  forgetKey(): Promise<boolean>;
+  /** Today's use under a given daily cap; null if unknown. */
+  usage(dailyCap: number): { requests: number; cap: number; tokens: number } | null;
+}
+
 export interface LandingOptions {
   settings: UserSettings;
+  groq: GroqSettingsAccess;
   version: string;
   onSaveSettings: (settings: UserSettings) => void;
   /** Called on Start. The landing fades out once it resolves. */
@@ -74,6 +91,18 @@ const MARKUP = `
         <input name="model" type="text" spellcheck="false" autocomplete="off" placeholder="qwen3:8b" />
         <span class="hint" data-text="modelHint"></span>
       </label>
+      <label><span data-text="groqLabel"></span>
+        <select name="groq"></select>
+        <span class="hint" data-text="groqHint"></span>
+      </label>
+      <label><span data-text="groqLimitLabel"></span>
+        <select name="groqLimit"></select>
+        <span class="hint"><span data-text="groqLimitHint"></span> <span class="groq-usage"></span></span>
+      </label>
+      <label><span data-text="groqKeyLabel"></span>
+        <input name="groqKey" type="password" spellcheck="false" autocomplete="off" />
+        <span class="hint"><span class="groq-key-status"></span> <button type="button" class="groq-forget" data-text="groqForget" hidden></button></span>
+      </label>
       <div class="actions">
         <button type="submit" value="cancel" data-text="cancel"></button>
         <button type="submit" value="save" class="primary" data-text="save"></button>
@@ -93,7 +122,8 @@ function isTextKey(value: string | undefined): value is TextKey {
     value !== undefined &&
     [
       'tagline', 'start', 'info', 'settings', 'settingsTitle', 'languageLabel', 'languageHint',
-      'speedLabel', 'speedHint', 'modelLabel', 'modelHint', 'cancel', 'save',
+      'speedLabel', 'speedHint', 'modelLabel', 'modelHint', 'groqLabel', 'groqHint', 'groqLimitLabel',
+      'groqLimitHint', 'groqKeyLabel', 'groqForget', 'cancel', 'save',
     ].includes(value)
   );
 }
@@ -114,6 +144,27 @@ export function mountLanding(options: LandingOptions): Landing {
   const langSelect = requireChild(form, 'select[name="lang"]', HTMLSelectElement);
   const speedSelect = requireChild(form, 'select[name="speed"]', HTMLSelectElement);
   const modelInput = requireChild(form, 'input[name="model"]', HTMLInputElement);
+  const groqSelect = requireChild(form, 'select[name="groq"]', HTMLSelectElement);
+  const groqLimitSelect = requireChild(form, 'select[name="groqLimit"]', HTMLSelectElement);
+  const groqKeyInput = requireChild(form, 'input[name="groqKey"]', HTMLInputElement);
+  const groqUsage = requireChild(form, '.groq-usage', HTMLElement);
+  const groqKeyStatus = requireChild(form, '.groq-key-status', HTMLElement);
+  const groqForget = requireChild(form, '.groq-forget', HTMLButtonElement);
+  const lessonStrings = () => strings(langOf(settings.sttLang));
+
+  const showKeyState = (state: GroqKeyState, keySaved: boolean) => {
+    groqKeyStatus.textContent = lessonStrings().groqKeyStatus[state];
+    groqForget.hidden = !keySaved;
+  };
+  const refreshKeyStatus = async () => {
+    const status = await options.groq.keyStatus();
+    showKeyState(status ?? 'noServer', status === 'settings');
+    groqKeyInput.disabled = status === null;
+  };
+  const showUsage = () => {
+    const usage = options.groq.usage(Number(groqLimitSelect.value));
+    groqUsage.textContent = usage ? lessonStrings().groqUsage(usage.requests, usage.cap, usage.tokens) : '';
+  };
 
   /** Puts every text on the page into the current language. */
   const applyLanguage = () => {
@@ -139,7 +190,40 @@ export function mountLanding(options: LandingOptions): Landing {
     }
     speedSelect.value = String(settings.directorIntervalMs);
     modelInput.value = settings.llmModel;
+    groqSelect.replaceChildren(...GROQ_MODES.map((m) => new Option(t.groqModes[m], m)));
+    groqSelect.value = settings.groqMode;
+    groqLimitSelect.replaceChildren(...GROQ_DAILY_CHOICES.map((n) => new Option(t.groqLimitOption(n), String(n))));
+    groqLimitSelect.value = String(settings.groqDailyRequests);
+    groqKeyInput.value = ''; // the page never shows or keeps the key
+    groqKeyInput.placeholder = t.groqKeyPlaceholder;
+    groqKeyStatus.textContent = '';
+    groqForget.hidden = true;
+    showUsage();
+    void refreshKeyStatus();
   };
+
+  groqLimitSelect.addEventListener('change', showUsage);
+  groqForget.addEventListener('click', async () => {
+    groqForget.disabled = true;
+    await options.groq.forgetKey();
+    groqForget.disabled = false;
+    await refreshKeyStatus();
+  });
+
+  // Save with a key typed in: the local server tests it with Groq first; the dialog stays open if it fails.
+  form.addEventListener('submit', async (event) => {
+    const key = groqKeyInput.value.trim();
+    if (!(event.submitter instanceof HTMLButtonElement) || event.submitter.value !== 'save' || key === '') return;
+    event.preventDefault();
+    showKeyState('checking', false);
+    groqKeyInput.disabled = true;
+    const result = await options.groq.saveKey(key);
+    groqKeyInput.disabled = false;
+    showKeyState(result, result === 'ok');
+    if (result !== 'ok') return;
+    groqKeyInput.value = '';
+    settingsDialog.close('save');
+  });
 
   applyLanguage();
 
@@ -155,7 +239,10 @@ export function mountLanding(options: LandingOptions): Landing {
       sttLang: langSelect.value,
       directorIntervalMs: Number(speedSelect.value),
       llmModel: modelInput.value.trim(),
+      groqMode: GROQ_MODES.find((m) => m === groqSelect.value) ?? settings.groqMode,
+      groqDailyRequests: Number(groqLimitSelect.value) || settings.groqDailyRequests,
     };
+    groqKeyInput.value = '';
     options.onSaveSettings(settings);
     applyLanguage();
   });

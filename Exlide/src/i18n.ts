@@ -1,6 +1,7 @@
 // Interface text in every supported language. The Strings interface makes
 // TypeScript reject a language that is missing any text.
 
+import type { BudgetBlock } from './core/groq-budget.ts';
 import type { SttErrorCode } from './adapters/stt/webspeech.ts';
 import type { Lang } from './core/language.ts';
 import type { MicHint } from './core/mic-check.ts';
@@ -27,6 +28,17 @@ export interface Strings {
   speedCustom: (seconds: number) => string;
   modelLabel: string;
   modelHint: string;
+  groqLabel: string;
+  groqHint: string;
+  groqModes: Record<'all' | 'notes' | 'off', string>;
+  groqLimitLabel: string;
+  groqLimitOption: (requests: number) => string;
+  groqLimitHint: string;
+  groqUsage: (requests: number, cap: number, tokens: number) => string;
+  groqKeyLabel: string;
+  groqKeyPlaceholder: string;
+  groqKeyStatus: Record<GroqKeyState, string>;
+  groqForget: string;
   cancel: string;
   save: string;
   // presentation
@@ -51,6 +63,10 @@ export interface Strings {
   sttErrors: Record<SttErrorCode, string>;
   /** Shown once when the app runs in Edge. */
   edgeTip: string;
+  /** Status line addition: today's Groq use, or why Groq is not used now. */
+  groqToday: (requests: number, cap: number) => string;
+  groqBlocked: Record<BudgetBlock, string>;
+  writingSummary: string;
   // end of the presentation
   ended: string;
   endTitle: string;
@@ -61,6 +77,9 @@ export interface Strings {
   notNow: string;
   close: string;
 }
+
+/** What the Settings dialog says about the Groq key. */
+export type GroqKeyState = 'settings' | 'env' | 'none' | 'noServer' | 'checking' | 'ok' | 'format' | 'rejected' | 'unreachable';
 
 /** Romanian puts "de" between a number and its noun from 20 on (20 de slide-uri, but 101 slide-uri). */
 function roCount(n: number, noun: string): string {
@@ -97,6 +116,27 @@ const en: Strings = {
   speedCustom: (s) => `Custom (${s} s)`,
   modelLabel: 'AI model (Ollama)',
   modelHint: 'Leave empty for the default. It must be downloaded with "ollama pull".',
+  groqLabel: 'Groq assistant (optional, free)',
+  groqHint: 'A stronger online model that helps the local one: it cleans up finished slides, handles typed notes and writes a summary slide at Stop.',
+  groqModes: { all: 'On: polish slides, notes, summary', notes: 'Light: typed notes and summary only', off: 'Off' },
+  groqLimitLabel: 'Groq requests per day',
+  groqLimitOption: (n) => `At most ${n} a day`,
+  groqLimitHint: 'A lesson uses about 15–25 (about 5 in Light). Exlide also stays under 90% of Groq’s daily limit and half of its per-minute limit.',
+  groqUsage: (requests, cap, tokens) => `Today: ${requests} of ${cap} requests, ${tokens.toLocaleString('en')} tokens.`,
+  groqKeyLabel: 'Groq API key',
+  groqKeyPlaceholder: 'gsk_…',
+  groqKeyStatus: {
+    settings: 'A key is saved on this computer. Paste a new one to replace it.',
+    env: 'Using GROQ_API_KEY from .env (development).',
+    none: 'No key yet. Get a free one at console.groq.com → API Keys.',
+    noServer: 'Groq works in the installed app or with npm run dev, not in a page opened as a file.',
+    checking: 'Checking the key with Groq…',
+    ok: 'The key works and is saved on this computer.',
+    format: 'This is not a Groq key: it starts with gsk_.',
+    rejected: 'Groq did not accept this key. Copy it again from console.groq.com.',
+    unreachable: 'Groq could not be reached. Check the internet connection and try again.',
+  },
+  groqForget: 'Remove key',
   cancel: 'Cancel',
   save: 'Save',
   mic: 'Turn the mic on',
@@ -132,6 +172,15 @@ const en: Strings = {
     'start-failed': 'Speech recognition did not start. Press the mic button again.',
   },
   edgeTip: 'Tip: Exlide works best in Google Chrome. In Edge, speech is recognized less accurately. Open this page in Chrome, or install Chrome and start Exlide again.',
+  groqToday: (n, cap) => ` · Groq: ${n}/${cap} today`,
+  groqBlocked: {
+    paused: ' · Groq: short pause (limit reached)',
+    key: ' · Groq: key not accepted, check Settings',
+    'day-requests': ' · Groq: done for today',
+    'day-tokens': ' · Groq: done for today',
+    minute: ' · Groq: waiting a moment',
+  },
+  writingSummary: 'Writing the summary slide…',
   ended: 'Presentation ended',
   endTitle: 'Presentation ended',
   endBody: (n) =>
@@ -172,6 +221,27 @@ const ro: Strings = {
   speedCustom: (s) => `Personalizat (${s} s)`,
   modelLabel: 'Model AI (Ollama)',
   modelHint: 'Lasă gol pentru modelul implicit. Trebuie descărcat cu „ollama pull”.',
+  groqLabel: 'Asistent Groq (opțional, gratuit)',
+  groqHint: 'Un model online mai puternic care îl ajută pe cel local: curăță slide-urile terminate, preia notele scrise și face un slide de rezumat la Stop.',
+  groqModes: { all: 'Pornit: slide-uri, note, rezumat', notes: 'Ușor: doar note scrise și rezumat', off: 'Oprit' },
+  groqLimitLabel: 'Cereri Groq pe zi',
+  groqLimitOption: (n) => `Cel mult ${n} pe zi`,
+  groqLimitHint: 'O lecție folosește cam 15–25 (cam 5 în modul Ușor). Exlide rămâne și sub 90% din limita zilnică Groq și sub jumătate din limita pe minut.',
+  groqUsage: (requests, cap, tokens) => `Azi: ${requests} din ${cap} cereri, ${tokens.toLocaleString('ro')} tokeni.`,
+  groqKeyLabel: 'Cheie API Groq',
+  groqKeyPlaceholder: 'gsk_…',
+  groqKeyStatus: {
+    settings: 'O cheie este salvată pe acest calculator. Lipește alta ca s-o înlocuiești.',
+    env: 'Se folosește GROQ_API_KEY din .env (dezvoltare).',
+    none: 'Nicio cheie încă. Ia una gratuită de pe console.groq.com → API Keys.',
+    noServer: 'Groq merge în aplicația instalată sau cu npm run dev, nu într-o pagină deschisă ca fișier.',
+    checking: 'Se verifică cheia la Groq…',
+    ok: 'Cheia funcționează și e salvată pe acest calculator.',
+    format: 'Aceasta nu e o cheie Groq: începe cu gsk_.',
+    rejected: 'Groq nu a acceptat cheia. Copiaz-o din nou de pe console.groq.com.',
+    unreachable: 'Groq nu răspunde. Verifică conexiunea la internet și încearcă din nou.',
+  },
+  groqForget: 'Șterge cheia',
   cancel: 'Anulează',
   save: 'Salvează',
   mic: 'Pornește microfonul',
@@ -207,6 +277,15 @@ const ro: Strings = {
     'start-failed': 'Recunoașterea vocii nu a pornit. Apasă din nou butonul de microfon.',
   },
   edgeTip: 'Sfat: Exlide funcționează cel mai bine în Google Chrome. În Edge, vorbirea este recunoscută mai puțin exact. Deschide pagina în Chrome sau instalează Chrome și pornește din nou Exlide.',
+  groqToday: (n, cap) => ` · Groq: ${n}/${cap} azi`,
+  groqBlocked: {
+    paused: ' · Groq: scurtă pauză (limită atinsă)',
+    key: ' · Groq: cheie neacceptată, vezi Setări',
+    'day-requests': ' · Groq: gata pe azi',
+    'day-tokens': ' · Groq: gata pe azi',
+    minute: ' · Groq: așteaptă puțin',
+  },
+  writingSummary: 'Se scrie slide-ul de rezumat…',
   ended: 'Prezentare încheiată',
   endTitle: 'Prezentare încheiată',
   endBody: (n) =>

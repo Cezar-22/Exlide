@@ -1,15 +1,26 @@
 import { createImageProvider } from './adapters/images/index.ts';
+import { forgetGroqKey, GroqProvider, groqKeyStatus, saveGroqKey } from './adapters/llm/groq.ts';
 import { createLlmProvider } from './adapters/llm/index.ts';
 import { createSttProvider } from './adapters/stt/index.ts';
 import { isSttErrorCode } from './adapters/stt/webspeech.ts';
 import { readConfig, type AppConfig } from './config.ts';
 import { emptyDeck, type DeckState } from './core/deck.ts';
+import { GroqBudget } from './core/groq-budget.ts';
 import { langOf } from './core/language.ts';
 import { micCheckEvent, micCheckHint, micCheckLevel, micCheckResult, newMicCheck } from './core/mic-check.ts';
 import { applyOperations } from './core/reducer.ts';
 import { validateOperations } from './core/schema.ts';
 import { strings, type Strings } from './i18n.ts';
-import { applySettings, browserStore, defaultSettings, loadSettings, saveSettings } from './settings.ts';
+import {
+  applySettings,
+  browserStore,
+  defaultSettings,
+  groqRoles,
+  loadGroqUsage,
+  loadSettings,
+  saveGroqUsage,
+  saveSettings,
+} from './settings.ts';
 import { browserKind } from './ui/browser.ts';
 import { CaptionBar } from './ui/caption.ts';
 import { Controls } from './ui/controls.ts';
@@ -21,7 +32,7 @@ import { mountLanding } from './ui/landing.ts';
 import { startMicLevel, type MicLevel } from './ui/mic-level.ts';
 import { mountPastePanel } from './ui/paste-panel.ts';
 import { printDeck } from './ui/print-deck.ts';
-import { Session, type SessionStatus } from './ui/session.ts';
+import { Session, type SessionAssistant, type SessionStatus } from './ui/session.ts';
 import './ui/styles.css';
 
 const baseConfig = readConfig(__EXLIDE_ENV__);
@@ -50,9 +61,39 @@ function applyPresentationText(t: Strings): void {
   document.documentElement.lang = t.htmlLang;
 }
 
+/** Today's Groq use, or why Groq is not used now; appended to the status line. */
+let groqNote = '';
+
 function statusText(t: Strings, s: SessionStatus): string {
   if (s.kind === 'llm-unreachable') return s.local ? t.noSlidesLocal : t.noSlidesRemote(s.provider);
-  return t.stats(s.provider, s.calls, s.changes);
+  return t.stats(s.provider, s.calls, s.changes) + groqNote;
+}
+
+/**
+ * The Groq assistant for this lesson: only when switched on in Settings and
+ * the local server has a key. Otherwise the local model works alone.
+ */
+async function createAssistant(config: AppConfig, t: Strings): Promise<SessionAssistant | null> {
+  const roles = groqRoles(settings.groqMode);
+  if (!roles) return null;
+  const key = await groqKeyStatus();
+  if (key !== 'settings' && key !== 'env') {
+    debug.log('assistant.skip', { for: 'lesson', reason: key === null ? 'no Exlide server' : 'no Groq key' });
+    return null;
+  }
+  const budget = new GroqBudget({ dailyRequestCap: settings.groqDailyRequests, now: () => Date.now(), saved: loadGroqUsage(store) });
+  const llm = new GroqProvider({
+    model: config.groqModel,
+    budget,
+    onUsage: (b) => {
+      saveGroqUsage(store, b.saved);
+      const view = b.view();
+      groqNote = view.block ? t.groqBlocked[view.block] : t.groqToday(view.requests, view.requestCap);
+    },
+  });
+  const view = budget.view();
+  groqNote = view.block ? t.groqBlocked[view.block] : t.groqToday(view.requests, view.requestCap);
+  return { llm, roles };
 }
 
 /** Builds the slide view. reveal.js needs a visible container, so call this once #app is shown. */
@@ -75,10 +116,12 @@ async function playDemo(view: DeckView, stepMs: number): Promise<void> {
   }
 }
 
-function startSession(config: AppConfig, view: DeckView, t: Strings): Session | null {
+async function startSession(config: AppConfig, view: DeckView, t: Strings): Promise<Session | null> {
   try {
+    const assistant = await createAssistant(config, t);
     const session = new Session({
       llm: createLlmProvider(config),
+      assistant,
       images: createImageProvider(config),
       view,
       logger: debug,
@@ -135,13 +178,20 @@ function mountEnd(session: Session, t: Strings, mic: MicControl | null, caption:
   const dialog = new EndDialog(root);
   let ended = false;
   controls.end.disabled = false;
-  controls.end.addEventListener('click', () => {
+  controls.end.addEventListener('click', async () => {
     if (!ended) {
       ended = true;
       mic?.end();
       session.end();
       caption.clear();
       controls.setEnded();
+      if (session.writesSummary) {
+        // The Groq assistant adds a closing summary slide; at most a few seconds, then the dialog opens anyway.
+        controls.end.disabled = true;
+        setStatus(t.writingSummary);
+        await session.addSummary();
+        controls.end.disabled = false;
+      }
       setStatus(t.ended);
     }
     dialog.open(t, session.director.deck.slides.length, () => void printDeck(session.director.deck));
@@ -249,7 +299,7 @@ if (params.has('demo')) {
 } else if (params.has('paste')) {
   const pasteConfig = applySettings(baseConfig, settings);
   const { view, caption } = await createView(envStrings);
-  const session = startSession(pasteConfig, view, envStrings);
+  const session = await startSession(pasteConfig, view, envStrings);
   if (session) {
     mountPastePanel(stage, session, Number(params.get('paste')) || 1);
     mountEnd(session, envStrings, null, caption);
@@ -261,6 +311,15 @@ if (params.has('demo')) {
   const landing = mountLanding({
     settings,
     version: __EXLIDE_VERSION__,
+    groq: {
+      keyStatus: () => groqKeyStatus(),
+      saveKey: (key) => saveGroqKey(key),
+      forgetKey: () => forgetGroqKey(),
+      usage: (dailyCap) => {
+        const view = new GroqBudget({ dailyRequestCap: dailyCap, now: () => Date.now(), saved: loadGroqUsage(store) }).view();
+        return { requests: view.requests, cap: view.requestCap, tokens: view.tokens };
+      },
+    },
     onSaveSettings: (next) => {
       settings = next;
       if (!saveSettings(store, next)) debug.log('stt.error', { error: 'settings could not be saved in this browser' });
@@ -272,7 +331,7 @@ if (params.has('demo')) {
       const t = strings(langOf(config.sttLang));
       root.hidden = false;
       const { view, caption } = await createView(t);
-      const session = startSession(config, view, t);
+      const session = await startSession(config, view, t);
       landing.hide();
       if (!session) return;
       const mic = mountMic(config, session, caption, t);

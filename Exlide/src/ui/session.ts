@@ -1,9 +1,11 @@
 // Connects a transcript source to the director and the deck view: ticks the
 // director on an interval (never overlapping, the director skips if busy)
 // and renders every deck change. With an image service it also runs the
-// illustrator, which puts stock pictures on slides beside the director.
+// illustrator, which puts stock pictures on slides beside the director, and
+// with a Groq key the assistant, which helps the local model (core/assistant.ts).
 // Platform glue only; the logic is in core.
 
+import { Assistant, type AssistantRoles } from '../core/assistant.ts';
 import type { DebugLogger } from '../core/debug.ts';
 import { Director } from '../core/director.ts';
 import { Illustrator } from '../core/illustrator.ts';
@@ -17,10 +19,17 @@ export type SessionStatus =
   | { kind: 'llm-unreachable'; provider: string; local: boolean }
   | { kind: 'stats'; provider: string; calls: number; changes: number };
 
+export interface SessionAssistant {
+  llm: LlmProvider;
+  roles: AssistantRoles;
+}
+
 export interface SessionOptions {
   llm: LlmProvider;
   /** Stock pictures for slides with 3+ bullets; null = none. */
   images: ImageSearchProvider | null;
+  /** The Groq assistant; null = the local model works alone. */
+  assistant?: SessionAssistant | null;
   view: DeckView;
   logger: DebugLogger;
   intervalMs: number;
@@ -32,6 +41,7 @@ export class Session {
   readonly transcript = new TranscriptBuffer();
   readonly director: Director;
   private readonly illustrator: Illustrator | null;
+  private readonly assistant: Assistant | null;
   private readonly options: SessionOptions;
   private timer: ReturnType<typeof setInterval> | null = null;
 
@@ -39,6 +49,7 @@ export class Session {
     this.options = options;
     this.director = new Director({
       llm: options.llm,
+      steeringLlm: options.assistant?.roles.steering ? options.assistant.llm : null,
       transcript: this.transcript,
       clock: () => Date.now(),
       logger: options.logger,
@@ -53,9 +64,21 @@ export class Session {
           onImage: (slideId, image) => this.director.setImage(slideId, image),
         })
       : null;
+    this.assistant = options.assistant
+      ? new Assistant({
+          llm: options.assistant.llm,
+          transcript: this.transcript,
+          clock: () => Date.now(),
+          logger: options.logger,
+          language: options.language,
+          roles: options.assistant.roles,
+          editSlide: (slideId, expected, next) => this.director.editSlide(slideId, expected, next),
+        })
+      : null;
     this.director.onDeckChange((deck) => {
       options.view.render(deck);
       void this.illustrator?.consider(deck);
+      void this.assistant?.consider(deck);
     });
   }
 
@@ -75,6 +98,29 @@ export class Session {
     this.stop();
     this.director.close();
     this.illustrator?.close();
+    this.assistant?.close();
+  }
+
+  /** Whether Stop gets a closing summary slide from the assistant. */
+  get writesSummary(): boolean {
+    return this.options.assistant?.roles.summary === true && this.director.deck.slides.length >= 2;
+  }
+
+  /**
+   * After end(): the assistant's summary as the last slide. Waits at most
+   * `timeoutMs`; a late, failed or invalid summary is simply left out.
+   */
+  async addSummary(timeoutMs = 12_000): Promise<boolean> {
+    if (!this.assistant) return false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), timeoutMs)));
+    const content = await Promise.race([this.assistant.summary(this.director.deck), late]);
+    clearTimeout(timer);
+    if (!content) return false;
+    const refused = this.director.addClosingSlide(content.title, content.bullets);
+    if (refused !== null) this.options.logger.log('assistant.skip', { for: 'summary', reason: refused });
+    else this.options.logger.log('assistant.applied', { slide: 'summary', after: content });
+    return refused === null;
   }
 
   /** Previous / next slide, by the speaker. */

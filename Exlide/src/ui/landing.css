@@ -228,6 +228,17 @@
   color: oklch(0.5 0.01 150);
 }
 
+/* "Remove key" inside a hint: a plain text link in the brand green */
+.landing-dialog .hint button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: oklch(0.5 0.15 152);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .landing-dialog .actions {
   display: flex;
   gap: 0.5rem;
