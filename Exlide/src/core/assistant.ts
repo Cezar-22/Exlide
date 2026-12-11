@@ -12,6 +12,7 @@
 import type { DebugLogger } from './debug.ts';
 import type { DeckState, Slide } from './deck.ts';
 import { LIMITS } from './deck.ts';
+import { GroqBudgetError } from './groq-budget.ts';
 import { pick } from './json.ts';
 import type { Lang } from './language.ts';
 import type { LlmProvider } from './providers.ts';
@@ -97,6 +98,16 @@ export interface AssistantDeps {
 
 /** What the teacher said while one slide was on screen, at most this many characters. */
 const SPOKEN_CHARS = 1500;
+/** A polish held back by the per-minute budget (or a 429 pause) is tried again later, this many times in all. */
+const MAX_TRIES = 3;
+const RETRY_AFTER_MS = 20_000;
+
+interface PolishJob {
+  slide: Slide;
+  spoken: string;
+  tries: number;
+  notBefore: number;
+}
 
 export class Assistant {
   private readonly deps: AssistantDeps;
@@ -104,7 +115,9 @@ export class Assistant {
   private shownSince = new Map<string, number>();
   private currentId: string | null = null;
   private readonly done = new Set<string>();
-  private queue: Array<{ slide: Slide; spoken: string }> = [];
+  private queue: PolishJob[] = [];
+  /** Held back by the budget: back in the queue at a deck change after notBefore (core has no timers). */
+  private later: PolishJob[] = [];
   private busy = false;
   private closed = false;
 
@@ -117,12 +130,15 @@ export class Assistant {
   consider(deck: DeckState): Promise<void> {
     if (this.closed || !this.deps.roles.polish) return Promise.resolve();
     const now = this.deps.clock();
+    const due = this.later.filter((job) => job.notBefore <= now);
+    this.later = this.later.filter((job) => job.notBefore > now);
+    this.queue.push(...due);
     if (deck.currentId !== this.currentId) {
       const left = this.currentId === null ? undefined : deck.slides.find((s) => s.id === this.currentId);
       if (left && !this.done.has(left.id) && left.bullets.length >= 2) {
         const spoken = this.deps.transcript.textBetween(this.shownSince.get(left.id) ?? 0, now, SPOKEN_CHARS);
         this.done.add(left.id);
-        this.queue.push({ slide: left, spoken });
+        this.queue.push({ slide: left, spoken, tries: 0, notBefore: now });
       }
       this.currentId = deck.currentId;
       if (deck.currentId !== null) this.shownSince.set(deck.currentId, now);
@@ -134,6 +150,7 @@ export class Assistant {
   close(): void {
     this.closed = true;
     this.queue = [];
+    this.later = [];
   }
 
   /** A closing summary slide for the whole deck, or null (role off, too few slides, error, budget). */
@@ -159,14 +176,15 @@ export class Assistant {
       while (!this.closed) {
         const next = this.queue.shift();
         if (!next) break;
-        await this.polish(next.slide, next.spoken);
+        await this.polish(next);
       }
     } finally {
       this.busy = false;
     }
   }
 
-  private async polish(slide: Slide, spoken: string): Promise<void> {
+  private async polish(job: PolishJob): Promise<void> {
+    const { slide, spoken } = job;
     const { logger } = this.deps;
     const user = `SLIDE: ${slideJson(slide)}\nTEACHER SAID: ${JSON.stringify(spoken)}`;
     let raw: string;
@@ -174,6 +192,13 @@ export class Assistant {
       logger.log('assistant.request', { for: 'polish', slide: slide.id });
       raw = await this.ask(polishSystemPrompt(this.deps.language), user);
     } catch (error) {
+      const wait = error instanceof GroqBudgetError && (error.reason === 'minute' || error.reason === 'paused');
+      const tries = job.tries + 1;
+      if (wait && tries < MAX_TRIES && !this.closed) {
+        this.later.push({ ...job, tries, notBefore: this.deps.clock() + RETRY_AFTER_MS });
+        logger.log('assistant.skip', { for: 'polish', slide: slide.id, reason: `${error.message}, trying again later` });
+        return;
+      }
       logger.log('assistant.skip', { for: 'polish', slide: slide.id, reason: error instanceof Error ? error.message : String(error) });
       return;
     }

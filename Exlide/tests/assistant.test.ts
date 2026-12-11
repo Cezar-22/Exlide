@@ -105,6 +105,47 @@ describe('Assistant: polishing a slide the class has left', () => {
     expect(b.director.deck.slides[0]?.bullets).toEqual(MASS);
   });
 
+  it('tries a polish held back by the minute budget again later, at most 3 times', async () => {
+    const two = applyOperations(emptyDeck(0), [{ op: 'add_slide', title: 'Force', bullets: MASS }, { op: 'add_slide', title: 'Friction', bullets: ['a', 'b'] }], 0);
+    const onForce = { ...two, currentId: 's1' };
+    const onFriction = { ...two, currentId: 's2' };
+    const run = (script: Array<string | Error>) => {
+      const clock = { now: 0 };
+      const groq = new MockLlmProvider(script, '{}');
+      const edits: string[] = [];
+      const assistant = new Assistant({
+        llm: groq,
+        transcript: new TranscriptBuffer(),
+        clock: () => clock.now,
+        logger: silentLogger,
+        language: 'en',
+        roles: ALL,
+        editSlide: (id) => (edits.push(id), null),
+      });
+      const at = async (ms: number, deck: typeof two) => {
+        clock.now = ms;
+        await assistant.consider(deck);
+      };
+      return { groq, edits, at };
+    };
+    const minute = () => new GroqBudgetError('minute');
+
+    const later = run([minute(), POLISHED]);
+    await later.at(0, onForce);
+    await later.at(10_000, onFriction); // leaves Force: held back by the budget
+    await later.at(20_000, onFriction); // a deck change, but too soon
+    expect(later.groq.requests).toHaveLength(1);
+    await later.at(30_000, onFriction); // 20 s later: tried again and applied
+    expect(later.groq.requests).toHaveLength(2);
+    expect(later.edits).toEqual(['s1']);
+
+    const gaveUp = run([minute(), minute(), minute(), POLISHED]);
+    await gaveUp.at(0, onForce);
+    for (const ms of [10_000, 30_000, 50_000, 70_000, 90_000]) await gaveUp.at(ms, onFriction);
+    expect(gaveUp.groq.requests).toHaveLength(3);
+    expect(gaveUp.edits).toEqual([]);
+  });
+
   it('does nothing when polishing is switched off', async () => {
     const { groq, director, say, clock, settle } = setup([add('Force', MASS), add('Friction', ['a', 'b'])], [POLISHED], { polish: false, steering: true, summary: true });
     say('x');
